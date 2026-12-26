@@ -1,4 +1,5 @@
 const addressService = require('../../services/address-service');
+const ui = require('../../utils/ui');
 
 Page({
   data: {
@@ -15,10 +16,16 @@ Page({
   },
 
   onLoad(options) {
-    this.setData({ selectMode: !!(options && options.select === '1') });
+    this._fromMenu = !!(options && options.from === 'menu');
+    this._select = !!(options && options.select === '1');
+    this.setData({ selectMode: this._select });
   },
 
   onShow() {
+    const redirect = this._select
+      ? '/pages/address/address?select=1' + (this._fromMenu ? '&from=menu' : '')
+      : '/pages/address/address';
+    if (!ui.requireLogin(redirect)) return;
     this.refresh();
     addressService.refreshAddresses().then((ok) => {
       if (ok) this.refresh();

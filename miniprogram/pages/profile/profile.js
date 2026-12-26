@@ -88,13 +88,7 @@ Page({
   },
 
   onContact() {
-    const store = storeService.getCurrentStore();
-    wx.makePhoneCall({
-      phoneNumber: store.phone,
-      fail: () => {
-        wx.showModal({ title: '联系商家', content: store.fullName + ' 电话：' + store.phone + '\n地址：' + store.address, showCancel: false });
-      }
-    });
+    wx.navigateTo({ url: '/pages/contact/contact' });
   },
 
   onHelp() {

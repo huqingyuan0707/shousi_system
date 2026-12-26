@@ -64,7 +64,7 @@ Page({
       if (order.refundStatus === 'refunded') desc += '，款项已原路退回';
     } else if (order.status === 'CLOSED') {
       state = 'timeout';
-      desc = '订单超过支付时限已自动关闭，库存与优惠券已退回';
+      desc = '订单超过支付时限已取消，库存与优惠券已退回';
     } else if (order.status === 'PENDING_PAY') {
       if (this._queryStatus === 'fail' || this._failMsg) {
         state = 'fail';
@@ -83,7 +83,7 @@ Page({
       success: { icon: '✓', title: '支付成功' },
       fail: { icon: '!', title: '支付失败' },
       pending: { icon: '…', title: '支付结果待确认' },
-      timeout: { icon: '⏱', title: '支付超时' },
+      timeout: { icon: '⏱', title: '已取消' },
       cancelled: { icon: '×', title: '订单已取消' }
     };
     const meta = map[state];

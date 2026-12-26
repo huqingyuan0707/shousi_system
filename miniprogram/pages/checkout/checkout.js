@@ -100,18 +100,28 @@ Page({
     // 结算商品：购物车中已勾选的条目
     const cart = cartService.loadCart();
     const checked = cart.filter((i) => i.checked !== false);
-    const items = checked.map((it) => ({
-      key: it.key,
-      dishId: it.dishId,
-      name: it.name,
-      image: it.image,
-      icon: it.icon || '🍣',
-      specText: it.specText,
-      qty: it.qty,
-      unitPriceText: '¥' + formatMoney(it.unitPrice),
-      subtotalText: '¥' + formatMoney(it.unitPrice * it.qty)
-    }));
-    const calcItems = checked.map((it) => ({ dishId: it.dishId, unitPrice: it.unitPrice, qty: it.qty }));
+    const items = checked.map((it) => {
+      const dish = menuService.getDish(it.dishId);
+      const invalidText = cartService.itemInvalidText(it, dish);
+      return {
+        key: it.key,
+        dishId: it.dishId,
+        name: it.name,
+        image: it.image,
+        icon: it.icon || '🍣',
+        specText: it.specText,
+        qty: it.qty,
+        unitPriceText: '¥' + formatMoney(it.unitPrice),
+        subtotalText: '¥' + formatMoney(it.unitPrice * it.qty),
+        invalid: !!invalidText,
+        invalidText: invalidText
+      };
+    });
+    const validChecked = checked.filter((it) => {
+      const dish = menuService.getDish(it.dishId);
+      return !cartService.itemInvalidText(it, dish);
+    });
+    const calcItems = validChecked.map((it) => ({ dishId: it.dishId, unitPrice: it.unitPrice, qty: it.qty }));
 
     let address = this.data.address;
     if (!address) address = addressService.getDefaultAddress();
@@ -168,7 +178,9 @@ Page({
       payChannelName: ch.name
     });
     this._checked = checked;
+    this._validChecked = validChecked;
     this._calcItems = calcItems;
+    this._hasInvalid = items.some((it) => it.invalid);
     this._amounts = amounts;
     this._coupon = coupon;
   },
@@ -279,6 +291,11 @@ Page({
       return;
     }
     const calcItems = this._calcItems || [];
+    if (this._hasInvalid) {
+      const bad = (this.data.items || []).find((it) => it.invalid);
+      ui.toast((bad && bad.invalidText ? bad.name + ' ' + bad.invalidText : '存在不可结算商品') + '，请返回购物车调整');
+      return;
+    }
     if (!calcItems.length) {
       ui.toast('没有可结算的商品，请先选择商品');
       return;
@@ -340,7 +357,7 @@ Page({
     let order;
     try {
       order = await orderService.submitOrder({
-        cart: this._checked,
+        cart: this._validChecked || this._checked,
         deliveryType: d.deliveryType,
         storeId: d.store.id,
         address: d.address,
@@ -356,7 +373,7 @@ Page({
     }
 
     // 下单成功：移除已结算商品、清空本次使用的优惠券选择
-    const keys = this._checked.map((i) => i.key);
+    const keys = (this._validChecked || this._checked).map((i) => i.key);
     cartService.removeItems(keys);
     storage.set(COUPON_KEY, '');
 

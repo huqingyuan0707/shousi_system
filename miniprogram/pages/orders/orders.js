@@ -19,10 +19,10 @@ function buildButtons(order) {
   } else if (s === 'MAKING' || s === 'PAID') {
     if (order.deliveryType === 'pickup') add('code', '查看取餐码', true);
     else add('detail', '查看订单', true);
-    add('detail', '查看详情', false);
+    add('cancel', '取消订单', false);
   } else if (s === 'WAITING_PICKUP') {
     add('code', '查看取餐码', true);
-    add('detail', '查看详情', false);
+    add('cancel', '取消订单', false);
   } else if (s === 'DELIVERING') {
     add('track', '查看配送状态', true);
     add('contact', '联系商家', false);
@@ -81,6 +81,7 @@ Page({
   },
 
   onShow() {
+    if (!ui.requireLogin('/pages/orders/orders')) return;
     const app = getApp();
     const pending = app && app.globalData ? app.globalData.pendingOrderFilter : null;
     if (pending && pending !== this.data.activeFilter) {
@@ -163,8 +164,10 @@ Page({
     }
     if (act === 'pay') this.doPay(order);
     else if (act === 'cancel') this.doCancel(order);
-    else if (act === 'code' || act === 'track' || act === 'detail') {
-      const extra = act === 'code' ? '&showCode=1' : act === 'track' ? '&track=1' : '';
+    else if (act === 'track') {
+      wx.navigateTo({ url: '/pages/track/track?orderNo=' + no });
+    } else if (act === 'code' || act === 'detail') {
+      const extra = act === 'code' ? '&showCode=1' : '';
       wx.navigateTo({ url: '/pages/order-detail/order-detail?orderNo=' + no + extra });
     } else if (act === 'contact') this.doContact(order);
     else if (act === 'reorder') this.doReorder(order);
@@ -203,13 +206,8 @@ Page({
   },
 
   doContact(order) {
-    const store = STORES.find((s) => s.id === order.storeId) || STORES[0];
-    wx.makePhoneCall({
-      phoneNumber: store.phone,
-      fail: () => {
-        ui.toast('门店电话：' + store.phone);
-      }
-    });
+    const no = order && order.orderNo ? '?orderNo=' + order.orderNo : '';
+    wx.navigateTo({ url: '/pages/contact/contact' + no });
   },
 
   // 再次下单：把订单中仍可售的商品重新加入购物车

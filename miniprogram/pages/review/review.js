@@ -38,6 +38,7 @@ Page({
   },
 
   onShow() {
+    if (!ui.requireLogin('/pages/review/review?orderNo=' + this._orderNo)) return;
     this.load();
   },
 

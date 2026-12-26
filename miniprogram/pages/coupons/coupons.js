@@ -1,4 +1,5 @@
 const couponService = require('../../services/coupon-service');
+const ui = require('../../utils/ui');
 const storage = require('../../services/storage');
 const { formatMoney, formatTime } = require('../../utils/format');
 
@@ -19,6 +20,7 @@ Page({
   },
 
   onShow() {
+    if (!ui.requireLogin('/pages/coupons/coupons')) return;
     this.refresh();
     couponService.refreshCoupons().then((ok) => {
       if (ok) this.refresh();

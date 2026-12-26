@@ -1,21 +1,16 @@
-"""订单服务：下单、支付、取消、拒单、超时关闭、状态流转、评价、售后。
-
-状态机（对应文档「六、订单状态流转」）：
-    PENDING_PAY（待付款） --支付成功--> PENDING_ACCEPT（待接单） --商家接单--> MAKING（制作中）
-        |-- 支付超时 --> CLOSED（超时关闭）          |-- 商家拒单 / 用户取消 --> CANCELLED（已取消，退款）
-        |-- 用户取消 --> CANCELLED
-    MAKING --自取出餐--> WAITING_PICKUP（待取餐） --到店取餐--> COMPLETED
-    MAKING --骑手取餐--> DELIVERING（配送中） ------送达----> COMPLETED
-"""
+"""订单服务：下单、支付、取消、拒单、超时关闭、状态流转、评价、售后。按用户隔离。"""
 from __future__ import annotations
 
 import copy
 import random
-import time
 from datetime import datetime
 
+from sqlalchemy.orm import Session
+
+from .. import cache
 from .. import cart as cart_util
 from .. import pricing
+from ..clock import now_ms
 from ..config import (
     DELIVERY_TYPE,
     ORDER_STATUS,
@@ -27,11 +22,13 @@ from ..config import (
     format_yuan_number,
     status_text,
 )
-from ..data import DISHES, get_dish_by_id
 from ..errors import AppError
+from ..hours import is_open_now, is_valid_slot
+from ..models import Order, Payment, User
 from . import address_service
 from . import coupon_service
 from . import payment
+from . import stock_service
 from .address_service import PHONE_RE
 
 _FILTER_GROUP = {
@@ -39,18 +36,16 @@ _FILTER_GROUP = {
     "pending": [ORDER_STATUS["PENDING_PAY"]],
     "awaiting": [ORDER_STATUS["PENDING_ACCEPT"], ORDER_STATUS["MAKING"], ORDER_STATUS["WAITING_PICKUP"], "PAID"],
     "delivering": [ORDER_STATUS["DELIVERING"]],
-    "active": [ORDER_STATUS["PENDING_ACCEPT"], ORDER_STATUS["MAKING"], ORDER_STATUS["WAITING_PICKUP"], ORDER_STATUS["DELIVERING"], "PAID"],
+    "active": [
+        ORDER_STATUS["PENDING_ACCEPT"],
+        ORDER_STATUS["MAKING"],
+        ORDER_STATUS["WAITING_PICKUP"],
+        ORDER_STATUS["DELIVERING"],
+        "PAID",
+    ],
     "done": [ORDER_STATUS["COMPLETED"]],
     "closed": [ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"]],
 }
-
-
-def now_ms(now=None) -> int:
-    if now is None:
-        return int(time.time() * 1000)
-    if isinstance(now, datetime):
-        return int(now.timestamp() * 1000)
-    return int(now)
 
 
 def can_transition(from_status: str, to_status: str) -> bool:
@@ -62,7 +57,6 @@ def _pad(n: int) -> str:
 
 
 def _present(order: dict | None) -> dict | None:
-    """深拷贝并附带展示用状态文案。"""
     if not order:
         return None
     result = copy.deepcopy(order)
@@ -72,21 +66,22 @@ def _present(order: dict | None) -> dict | None:
     return result
 
 
-def gen_order_no(ts: int, existing: list) -> str:
+def gen_order_no(ts: int, db: Session) -> str:
     d = datetime.fromtimestamp(ts / 1000)
     base = "SS" + str(d.year) + _pad(d.month) + _pad(d.day) + _pad(d.hour) + _pad(d.minute) + _pad(d.second)
     for _ in range(20):
         no = base + str(random.randint(0, 9999)).zfill(4)
-        if not any(o.get("orderNo") == no for o in existing):
+        if db.get(Order, no) is None:
             return no
-    return base + str(int(time.time() * 1000) % 10000).zfill(4)
+    return base + str(now_ms() % 10000).zfill(4)
 
 
-def _gen_pickup_code(orders: list) -> str:
+def _gen_pickup_code(db: Session) -> str:
     used = {
-        o.get("pickupCode")
-        for o in orders
-        if o.get("pickupCode") and o.get("status") not in (ORDER_STATUS["COMPLETED"], ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"])
+        (row.payload or {}).get("pickupCode")
+        for row in db.query(Order).all()
+        if (row.payload or {}).get("pickupCode")
+        and row.status not in (ORDER_STATUS["COMPLETED"], ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"])
     }
     for _ in range(30):
         code = str(random.randint(1000, 9999))
@@ -95,35 +90,6 @@ def _gen_pickup_code(orders: list) -> str:
     return str(random.randint(1000, 9999))
 
 
-# ---------- 库存 ----------
-def stock_map(data: dict) -> dict:
-    """读取库存表；首次使用时按菜单默认库存初始化（返回同一字典引用，可直接修改）。"""
-    if not isinstance(data.get("stock"), dict):
-        data["stock"] = {}
-    stock = data["stock"]
-    for dish in DISHES:
-        if dish["id"] not in stock:
-            stock[dish["id"]] = dish.get("stock", 0)
-    return stock
-
-
-def _deduct_stock(data: dict, cart: list) -> None:
-    stock = stock_map(data)
-    for it in cart:
-        dish_id = it.get("dishId")
-        if dish_id in stock:
-            stock[dish_id] = max(0, stock[dish_id] - (it.get("qty") or 0))
-
-
-def _restore_stock(data: dict, order: dict) -> None:
-    stock = stock_map(data)
-    for it in order.get("items") or []:
-        dish_id = it.get("dishId")
-        if dish_id in stock:
-            stock[dish_id] = stock[dish_id] + (it.get("qty") or 0)
-
-
-# ---------- 门店 / 时间 ----------
 def resolve_store(store_id) -> dict:
     if not store_id:
         return STORES[0]
@@ -133,12 +99,7 @@ def resolve_store(store_id) -> dict:
     return store
 
 
-def _resolve_store(store_id) -> dict:
-    return resolve_store(store_id)
-
-
 def _normalize_contact(contact) -> dict:
-    """到店自取联系人：姓名必填（缺省为「食客」），手机号选填但填写时须为 11 位。"""
     c = contact if isinstance(contact, dict) else {}
     name = str(c.get("name") if c.get("name") is not None else "").strip()[:20] or "食客"
     phone = str(c.get("phone") or "").strip()
@@ -147,29 +108,46 @@ def _normalize_contact(contact) -> dict:
     return {"name": name, "phone": phone}
 
 
-# ---------- 超时关闭 ----------
-def _expire_if_needed(order: dict, ts: int) -> dict:
-    """待支付订单超过支付时限则关闭。"""
-    if order.get("status") == ORDER_STATUS["PENDING_PAY"] and ts >= order.get("payDeadline", 0):
-        return dict(order, status=ORDER_STATUS["CLOSED"], closedAt=ts, updatedAt=ts)
-    return order
+def _save(db: Session, payload: dict) -> dict:
+    row = db.get(Order, payload["orderNo"])
+    if not row:
+        row = Order(
+            order_no=payload["orderNo"],
+            user_id=payload["userId"],
+            store_id=payload["storeId"],
+            status=payload["status"],
+            created_at=payload["createdAt"],
+            pay_deadline=payload.get("payDeadline") or 0,
+            payload=payload,
+        )
+        db.add(row)
+    else:
+        row.status = payload["status"]
+        row.pay_deadline = payload.get("payDeadline") or 0
+        row.payload = payload
+        row.store_id = payload.get("storeId") or row.store_id
+    db.flush()
+    return payload
 
 
-def _refresh_expired(data: dict, ts: int) -> list:
-    """读取前统一清理超时未支付订单（退回库存与已核销优惠券），返回按创建时间倒序的列表。"""
-    orders = data["orders"]
-    changed = False
-    nxt = []
-    for o in orders:
-        n = _expire_if_needed(o, ts)
-        if n is not o:
-            changed = True
-            coupon_service.release_for_order(data, o.get("orderNo"))
-            _restore_stock(data, o)
-        nxt.append(n)
-    if changed:
-        data["orders"] = nxt
-    return sorted(nxt, key=lambda o: o.get("createdAt", 0), reverse=True)
+def _expire_row(db: Session, row: Order, ts: int) -> Order:
+    payload = dict(row.payload or {})
+    if row.status == ORDER_STATUS["PENDING_PAY"] and ts >= (row.pay_deadline or payload.get("payDeadline") or 0):
+        payload.update({"status": ORDER_STATUS["CLOSED"], "closedAt": ts, "updatedAt": ts})
+        coupon_service.release_for_order(db, row.user_id, row.order_no)
+        stock_service.restore(db, row.store_id, payload)
+        _save(db, payload)
+        db.refresh(row)
+    return row
+
+
+def refresh_expired(db: Session, ts: int | None = None, user_id: str | None = None) -> None:
+    ts = now_ms() if ts is None else ts
+    q = db.query(Order).filter(Order.status == ORDER_STATUS["PENDING_PAY"])
+    if user_id:
+        q = q.filter(Order.user_id == user_id)
+    for row in q.all():
+        _expire_row(db, row, ts)
 
 
 def match_filter(order: dict, filter_id: str) -> bool:
@@ -179,39 +157,74 @@ def match_filter(order: dict, filter_id: str) -> bool:
     return order.get("status") in statuses
 
 
-def list_orders(db, now=None, filter_id: str = "all") -> list:
-    ts = now_ms(now)
-    with db.transaction() as data:
-        orders = _refresh_expired(data, ts)
-        result = [_present(o) for o in orders if match_filter(o, filter_id)]
+def _query_orders(db: Session, user_id: str | None, filter_id: str) -> list[dict]:
+    refresh_expired(db, user_id=user_id)
+    q = db.query(Order)
+    if user_id:
+        q = q.filter(Order.user_id == user_id)
+    rows = q.order_by(Order.created_at.desc()).all()
+    result = []
+    for row in rows:
+        payload = dict(row.payload or {})
+        payload["status"] = row.status
+        if match_filter(payload, filter_id):
+            result.append(_present(payload))
     return result
 
 
-def get_order(db, order_no: str, now=None):
-    ts = now_ms(now)
-    with db.transaction() as data:
-        orders = _refresh_expired(data, ts)
-        found = next((o for o in orders if o.get("orderNo") == order_no), None)
-        return _present(found) if found else None
+def list_orders(db: Session, user_id: str, filter_id: str = "all", page: int | None = None, page_size: int = 10) -> dict:
+    items = _query_orders(db, user_id, filter_id)
+    if page is None:
+        return {"orders": items, "total": len(items), "page": 1, "pageSize": len(items) or page_size, "hasMore": False}
+    page = max(1, int(page))
+    page_size = min(50, max(1, int(page_size or 10)))
+    start = (page - 1) * page_size
+    chunk = items[start : start + page_size]
+    return {
+        "orders": chunk,
+        "total": len(items),
+        "page": page,
+        "pageSize": page_size,
+        "hasMore": start + page_size < len(items),
+    }
 
 
-# ---------- 创建订单 ----------
-def create_order(db, params: dict | None) -> dict:
-    """创建订单：按服务端菜单重新计算金额、校验库存与门店规则，返回待支付订单。"""
+def list_all_orders(db: Session, filter_id: str = "all", store_id: str | None = None) -> list:
+    items = _query_orders(db, None, filter_id)
+    if store_id:
+        items = [o for o in items if o.get("storeId") == store_id]
+    return items
+
+
+def get_order(db: Session, order_no: str, user_id: str | None = None, merchant: bool = False):
+    refresh_expired(db, user_id=None if merchant else user_id)
+    row = db.get(Order, order_no)
+    if not row:
+        return None
+    if not merchant and user_id and row.user_id != user_id:
+        return None
+    payload = dict(row.payload or {})
+    payload["status"] = row.status
+    return _present(payload)
+
+
+def create_order(db: Session, user: User, params: dict | None) -> dict:
     p = params if isinstance(params, dict) else {}
     ts = now_ms(p.get("now"))
+    latest = db.query(Order).order_by(Order.created_at.desc()).first()
+    if latest and latest.created_at >= ts:
+        ts = latest.created_at + 1
     raw_cart = p.get("cart") if isinstance(p.get("cart"), list) else []
     if not raw_cart:
         raise AppError("购物车为空，请先选择菜品")
 
-    delivery_type = (
-        DELIVERY_TYPE["PICKUP"] if p.get("deliveryType") == DELIVERY_TYPE["PICKUP"] else DELIVERY_TYPE["DELIVERY"]
-    )
-    store = _resolve_store(p.get("storeId"))
+    delivery_type = DELIVERY_TYPE["PICKUP"] if p.get("deliveryType") == DELIVERY_TYPE["PICKUP"] else DELIVERY_TYPE["DELIVERY"]
+    store = resolve_store(p.get("storeId"))
+    if not is_open_now(store, ts):
+        raise AppError("门店已打烊，营业时间 " + str(store.get("businessHours") or ""))
     if delivery_type == DELIVERY_TYPE["DELIVERY"] and not store.get("supportsDelivery", True):
         raise AppError("当前门店不支持配送，请切换门店或选择到店自取")
 
-    # 取餐 / 配送信息校验（不依赖库存，先于事务完成）
     address = None
     contact = None
     pickup_time = None
@@ -219,24 +232,34 @@ def create_order(db, params: dict | None) -> dict:
     if delivery_type == DELIVERY_TYPE["DELIVERY"]:
         address = address_service.normalize_address(p.get("address"))
         delivery_time = str(p.get("deliveryTime") or "尽快送达").strip()[:30] or "尽快送达"
+        if not is_valid_slot(store, "delivery", delivery_time, ts):
+            raise AppError("请选择有效的配送时段")
     else:
         contact = _normalize_contact(p.get("contact"))
         pickup_time = str(p.get("pickupTime") or "").strip()[:30]
         if not pickup_time:
             raise AppError("请选择取餐时间")
+        if not is_valid_slot(store, "pickup", pickup_time, ts):
+            raise AppError("请选择有效的取餐时段")
 
     remark = str("" if p.get("remark") is None else p.get("remark")).strip()[:100]
-    estimate_minutes = (
-        store["pickupEstimateMinutes"]
-        if delivery_type == DELIVERY_TYPE["PICKUP"]
-        else store["deliveryEstimateMinutes"]
-    )
+    estimate_minutes = store["pickupEstimateMinutes"] if delivery_type == DELIVERY_TYPE["PICKUP"] else store["deliveryEstimateMinutes"]
 
-    with db.transaction() as data:
-        stock = stock_map(data)
+    lock_key = "lock:stock:" + store["id"]
+    if not cache.acquire_lock(lock_key, 8):
+        raise AppError("下单人数较多，请稍后重试", 429)
+    try:
+        stock = stock_service.stock_map(db, store["id"])
+        sale = stock_service.on_sale_map(db, store["id"])
         cart = cart_util.cart_from_raw(raw_cart, stock)
         if not cart:
             raise AppError("购物车为空，请先选择菜品")
+        for it in cart:
+            if sale.get(it["dishId"]) is False:
+                from ..data import get_dish_by_id
+
+                dish = get_dish_by_id(it["dishId"])
+                raise AppError("商品「" + ((dish or {}).get("name") or it["dishId"]) + "」已下架")
 
         base_amounts = pricing.calc_order_amounts(cart, delivery_type)
         if not base_amounts["canCheckout"]:
@@ -252,15 +275,12 @@ def create_order(db, params: dict | None) -> dict:
 
         coupon = None
         if p.get("couponId"):
-            coupon = coupon_service.validate_for_use(
-                db, str(p.get("couponId")), base_amounts["goodsAmount"], cart
-            )
+            coupon = coupon_service.validate_for_use(db, user.id, str(p.get("couponId")), base_amounts["goodsAmount"], cart)
 
         amounts = pricing.calc_order_amounts(cart, delivery_type, coupon)
-
-        orders = data["orders"]
         order = {
-            "orderNo": gen_order_no(ts, orders),
+            "orderNo": gen_order_no(ts, db),
+            "userId": user.id,
             "status": ORDER_STATUS["PENDING_PAY"],
             "deliveryType": delivery_type,
             "storeId": store["id"],
@@ -325,65 +345,93 @@ def create_order(db, params: dict | None) -> dict:
             "afterSale": None,
             "updatedAt": ts,
         }
-        orders.insert(0, order)
-        data["orders"] = orders
-        _deduct_stock(data, cart)
+        stock_service.deduct(db, store["id"], cart)
+        _save(db, order)
         if coupon:
-            coupon_service.mark_used(data, coupon["id"], order["orderNo"], ts)
+            coupon_service.mark_used(db, user.id, coupon["id"], order["orderNo"], ts)
         return _present(order)
+    finally:
+        cache.release_lock(lock_key)
 
 
-# ---------- 支付 ----------
+def _load_owned(db: Session, order_no: str, user_id: str | None, merchant: bool = False) -> tuple[Order, dict]:
+    refresh_expired(db)
+    row = db.get(Order, order_no)
+    if not row:
+        raise AppError("订单不存在", 404)
+    if not merchant and user_id and row.user_id != user_id:
+        raise AppError("订单不存在", 404)
+    payload = dict(row.payload or {})
+    payload["status"] = row.status
+    return row, payload
+
+
 async def pay_order(
-    db, order_no: str, now=None, pay_time=None, channel: str | None = None, simulate_fail: bool = False
+    db: Session,
+    user: User,
+    order_no: str,
+    now=None,
+    pay_time=None,
+    channel: str | None = None,
+    simulate_fail: bool = False,
 ) -> dict:
-    """支付订单：幂等（已支付直接返回）；取消/超时关闭的订单不可支付。
-
-    支付成功 -> PENDING_ACCEPT（待接单）；自取订单同时生成取餐码。
-    """
     ts = now_ms(now)
-    with db.transaction() as data:
-        orders = _refresh_expired(data, ts)
-        idx = next((i for i, o in enumerate(orders) if o.get("orderNo") == order_no), -1)
-        if idx < 0:
-            raise AppError("订单不存在", 404)
-        order = orders[idx]
+    row, order = _load_owned(db, order_no, user.id)
+    if order["status"] in (
+        ORDER_STATUS["PENDING_ACCEPT"],
+        ORDER_STATUS["MAKING"],
+        ORDER_STATUS["WAITING_PICKUP"],
+        ORDER_STATUS["DELIVERING"],
+        ORDER_STATUS["COMPLETED"],
+        "PAID",
+    ):
+        return _present(order)
+    if order["status"] == ORDER_STATUS["CANCELLED"]:
+        raise AppError("订单已取消，无法支付")
+    if order["status"] == ORDER_STATUS["CLOSED"]:
+        raise AppError("订单已取消，请重新下单")
+    if order["status"] != ORDER_STATUS["PENDING_PAY"]:
+        raise AppError("当前订单状态不可支付")
 
-        if order["status"] in (
-            ORDER_STATUS["PENDING_ACCEPT"],
-            ORDER_STATUS["MAKING"],
-            ORDER_STATUS["WAITING_PICKUP"],
-            ORDER_STATUS["DELIVERING"],
-            ORDER_STATUS["COMPLETED"],
-            "PAID",
-        ):
-            return _present(order)  # 幂等：不重复扣款
-        if order["status"] == ORDER_STATUS["CANCELLED"]:
-            raise AppError("订单已取消，无法支付")
-        if order["status"] == ORDER_STATUS["CLOSED"]:
-            raise AppError("订单已超时关闭，请重新下单")
-        if order["status"] != ORDER_STATUS["PENDING_PAY"]:
-            raise AppError("当前订单状态不可支付")
+    idem_key = "pay:" + order_no
+    cached = cache.get(idem_key)
+    if cached == "pending":
+        raise AppError("支付处理中，请勿重复提交", 409)
+    cache.set(idem_key, "pending", 30)
 
-    result = await payment.pay(order, channel, simulate_fail=simulate_fail)
-    if not result or not result.get("success"):
-        raise AppError((result or {}).get("message") or "支付失败，请重试")
-
-    pay_ts = now_ms(pay_time) if pay_time is not None else (ts if now is not None else now_ms())
-
-    # 支付期间订单可能已被取消/超时关闭，重新读取最新状态
-    with db.transaction() as data:
-        latest_list = data["orders"]
-        latest_idx = next((i for i, o in enumerate(latest_list) if o.get("orderNo") == order_no), -1)
-        if latest_idx < 0:
-            raise AppError("订单不存在", 404)
-        latest = latest_list[latest_idx]
-        if latest["status"] != ORDER_STATUS["PENDING_PAY"]:
-            raise AppError(
-                "支付期间订单状态已变更（"
-                + STATUS_TEXT.get(latest["status"], latest["status"])
-                + "），未完成支付"
+    try:
+        result = await payment.pay(order, channel, simulate_fail=simulate_fail)
+        if result.get("pending"):
+            pay_row = Payment(
+                id="pay" + order_no,
+                order_no=order_no,
+                user_id=user.id,
+                channel=result.get("channel") or "wechat",
+                amount=int(order.get("totalAmount") or 0),
+                status="pending",
+                idempotency_key=idem_key + ":" + str(ts),
+                created_at=ts,
             )
+            db.merge(pay_row)
+            db.flush()
+            presented = _present(order)
+            presented["payParams"] = {"prepayId": result.get("prepayId"), "pending": True}
+            cache.delete(idem_key)
+            return presented
+        if not result or not result.get("success"):
+            cache.delete(idem_key)
+            raise AppError((result or {}).get("message") or "支付失败，请重试")
+        if int(result.get("amount") or order.get("totalAmount") or 0) != int(order.get("totalAmount") or 0):
+            cache.delete(idem_key)
+            raise AppError("支付金额与订单不一致")
+
+        pay_ts = now_ms(pay_time) if pay_time is not None else (ts if now is not None else now_ms())
+        db.refresh(row)
+        latest = dict(row.payload or {})
+        latest["status"] = row.status
+        if latest["status"] != ORDER_STATUS["PENDING_PAY"]:
+            cache.delete(idem_key)
+            raise AppError("支付期间订单状态已变更（" + STATUS_TEXT.get(latest["status"], latest["status"]) + "），未完成支付")
         paid = dict(
             latest,
             status=ORDER_STATUS["PENDING_ACCEPT"],
@@ -393,143 +441,161 @@ async def pay_order(
             updatedAt=pay_ts,
         )
         if paid.get("deliveryType") == DELIVERY_TYPE["PICKUP"] and not paid.get("pickupCode"):
-            paid["pickupCode"] = _gen_pickup_code(latest_list)
-        latest_list[latest_idx] = paid
-        data["orders"] = latest_list
+            paid["pickupCode"] = _gen_pickup_code(db)
+        _save(db, paid)
+        db.merge(
+            Payment(
+                id="pay" + order_no,
+                order_no=order_no,
+                user_id=user.id,
+                channel=paid["payChannel"],
+                amount=int(paid.get("totalAmount") or 0),
+                status="paid",
+                transaction_id=paid["transactionId"],
+                idempotency_key=idem_key,
+                created_at=ts,
+                paid_at=pay_ts,
+            )
+        )
+        cache.set(idem_key, "paid", 3600)
         return _present(paid)
+    except Exception:
+        if cache.get(idem_key) == "pending":
+            cache.delete(idem_key)
+        raise
 
 
-# ---------- 取消 / 拒单 ----------
-def cancel_order(db, order_no: str, now=None, reason=None) -> dict:
-    """取消订单：待付款 / 待接单可取消；重复取消幂等；退回库存与优惠券，已支付订单模拟原路退款。"""
+def apply_paid_notify(db: Session, order_no: str, amount: int, transaction_id: str) -> dict:
+    row, order = _load_owned(db, order_no, None, merchant=True)
+    if order["status"] != ORDER_STATUS["PENDING_PAY"]:
+        return _present(order)
+    if int(amount) != int(order.get("totalAmount") or 0):
+        raise AppError("支付金额与订单不一致")
+    ts = now_ms()
+    paid = dict(
+        order,
+        status=ORDER_STATUS["PENDING_ACCEPT"],
+        paidAt=ts,
+        payChannel="wechat",
+        transactionId=transaction_id,
+        updatedAt=ts,
+    )
+    if paid.get("deliveryType") == DELIVERY_TYPE["PICKUP"] and not paid.get("pickupCode"):
+        paid["pickupCode"] = _gen_pickup_code(db)
+    _save(db, paid)
+    return _present(paid)
+
+
+async def _refund_if_needed(order: dict) -> dict:
+    if order.get("paidAt") or order.get("refundStatus") == "refunded":
+        return await payment.refund(order)
+    return {"success": True}
+
+
+def cancel_order(db: Session, user: User, order_no: str, now=None, reason=None) -> dict:
     ts = now_ms(now)
     cancel_reason = str(reason or "").strip()[:50] or "用户取消"
-    with db.transaction() as data:
-        orders = _refresh_expired(data, ts)
-        idx = next((i for i, o in enumerate(orders) if o.get("orderNo") == order_no), -1)
-        if idx < 0:
-            raise AppError("订单不存在", 404)
-        order = orders[idx]
-        if order["status"] == ORDER_STATUS["CANCELLED"]:
-            return _present(order)
-        if order["status"] == ORDER_STATUS["CLOSED"]:
-            raise AppError("订单已超时关闭")
-        if order["status"] == ORDER_STATUS["COMPLETED"]:
-            raise AppError("订单已完成，无法取消")
-        if order["status"] not in (ORDER_STATUS["PENDING_PAY"], ORDER_STATUS["PENDING_ACCEPT"]):
-            raise AppError("商家已接单，无法取消，请联系商家")
+    cancellable = (
+        ORDER_STATUS["PENDING_PAY"],
+        ORDER_STATUS["PENDING_ACCEPT"],
+        ORDER_STATUS["MAKING"],
+        ORDER_STATUS["WAITING_PICKUP"],
+        "PAID",
+    )
+    row, order = _load_owned(db, order_no, user.id)
+    if order["status"] == ORDER_STATUS["CANCELLED"]:
+        return _present(order)
+    if order["status"] == ORDER_STATUS["CLOSED"]:
+        raise AppError("订单已取消")
+    if order["status"] == ORDER_STATUS["COMPLETED"]:
+        raise AppError("订单已完成，无法取消")
+    if order["status"] not in cancellable:
+        raise AppError("当前订单状态无法取消，请联系商家")
 
-        was_paid = order["status"] == ORDER_STATUS["PENDING_ACCEPT"] or bool(order.get("paidAt"))
-        changes = {
-            "status": ORDER_STATUS["CANCELLED"],
-            "cancelledAt": ts,
-            "cancelledBy": "user",
-            "cancelReason": cancel_reason,
-            "updatedAt": ts,
-        }
-        if was_paid:
-            changes.update({"refundStatus": "refunded", "refundedAt": ts})
-        nxt = dict(order, **changes)
-        orders[idx] = nxt
-        data["orders"] = orders
-        coupon_service.release_for_order(data, order_no)
-        _restore_stock(data, nxt)
-        return _present(nxt)
+    was_paid = order["status"] != ORDER_STATUS["PENDING_PAY"] or bool(order.get("paidAt"))
+    changes = {
+        "status": ORDER_STATUS["CANCELLED"],
+        "cancelledAt": ts,
+        "cancelledBy": "user",
+        "cancelReason": cancel_reason,
+        "updatedAt": ts,
+    }
+    if was_paid:
+        changes.update({"refundStatus": "refunded", "refundedAt": ts})
+    nxt = dict(order, **changes)
+    coupon_service.release_for_order(db, row.user_id, order_no)
+    stock_service.restore(db, row.store_id, nxt)
+    _save(db, nxt)
+    return _present(nxt)
 
 
-def reject_order(db, order_no: str, reason, now=None) -> dict:
-    """商家拒单：仅待接单订单可拒单；必须填写拒单原因；退回库存与优惠券并模拟退款。"""
+def reject_order(db: Session, order_no: str, reason, now=None) -> dict:
     ts = now_ms(now)
     text = str(reason or "").strip()[:50]
     if not text:
         raise AppError("请填写拒单原因")
-    with db.transaction() as data:
-        orders = _refresh_expired(data, ts)
-        idx = next((i for i, o in enumerate(orders) if o.get("orderNo") == order_no), -1)
-        if idx < 0:
-            raise AppError("订单不存在", 404)
-        order = orders[idx]
-        if order["status"] == ORDER_STATUS["CANCELLED"]:
-            return _present(order)
-        if order["status"] != ORDER_STATUS["PENDING_ACCEPT"]:
-            raise AppError("仅待接单订单可以拒单")
-        nxt = dict(
-            order,
-            status=ORDER_STATUS["CANCELLED"],
-            cancelledAt=ts,
-            cancelledBy="merchant",
-            cancelReason=text,
-            refundStatus="refunded",
-            refundedAt=ts,
-            updatedAt=ts,
-        )
-        orders[idx] = nxt
-        data["orders"] = orders
-        coupon_service.release_for_order(data, order_no)
-        _restore_stock(data, nxt)
-        return _present(nxt)
+    row, order = _load_owned(db, order_no, None, merchant=True)
+    if order["status"] == ORDER_STATUS["CANCELLED"]:
+        return _present(order)
+    if order["status"] != ORDER_STATUS["PENDING_ACCEPT"]:
+        raise AppError("仅待接单订单可以拒单")
+    nxt = dict(
+        order,
+        status=ORDER_STATUS["CANCELLED"],
+        cancelledAt=ts,
+        cancelledBy="merchant",
+        cancelReason=text,
+        refundStatus="refunded",
+        refundedAt=ts,
+        updatedAt=ts,
+    )
+    coupon_service.release_for_order(db, row.user_id, order_no)
+    stock_service.restore(db, row.store_id, nxt)
+    _save(db, nxt)
+    return _present(nxt)
 
 
-# ---------- 状态流转 ----------
-def transition_order(db, order_no: str, to_status: str, now=None, reason=None) -> dict:
-    """通用状态流转（供商家端/骑手端或后端回调复用，用户端仅用于演示按钮）。"""
+def transition_order(db: Session, order_no: str, to_status: str, now=None, reason=None) -> dict:
     ts = now_ms(now)
-    with db.transaction() as data:
-        orders = _refresh_expired(data, ts)
-        idx = next((i for i, o in enumerate(orders) if o.get("orderNo") == order_no), -1)
-        if idx < 0:
-            raise AppError("订单不存在", 404)
-        order = orders[idx]
-        if order["status"] == to_status:
-            return _present(order)
-        if to_status not in TRANSITIONS:
-            raise AppError("未知的订单状态：" + str(to_status))
-        if to_status == ORDER_STATUS["DELIVERING"] and order["deliveryType"] != DELIVERY_TYPE["DELIVERY"]:
-            raise AppError("自提订单无需配送")
-        if to_status == ORDER_STATUS["WAITING_PICKUP"] and order["deliveryType"] != DELIVERY_TYPE["PICKUP"]:
-            raise AppError("外卖订单请选择配送中")
-        if not can_transition(order["status"], to_status):
-            raise AppError(
-                "订单状态不可由「"
-                + status_text(order)
-                + "」变更为「"
-                + STATUS_TEXT.get(to_status, to_status)
-                + "」"
-            )
+    row, order = _load_owned(db, order_no, None, merchant=True)
+    if order["status"] == to_status:
+        return _present(order)
+    if to_status not in TRANSITIONS:
+        raise AppError("未知的订单状态：" + str(to_status))
+    if to_status == ORDER_STATUS["DELIVERING"] and order["deliveryType"] != DELIVERY_TYPE["DELIVERY"]:
+        raise AppError("自提订单无需配送")
+    if to_status == ORDER_STATUS["WAITING_PICKUP"] and order["deliveryType"] != DELIVERY_TYPE["PICKUP"]:
+        raise AppError("外卖订单请选择配送中")
+    if not can_transition(order["status"], to_status):
+        raise AppError(
+            "订单状态不可由「" + status_text(order) + "」变更为「" + STATUS_TEXT.get(to_status, to_status) + "」"
+        )
 
-        changes = {"status": to_status, "updatedAt": ts}
-        if to_status == ORDER_STATUS["MAKING"]:
-            changes["acceptedAt"] = ts
-        elif to_status == ORDER_STATUS["WAITING_PICKUP"]:
-            changes["pickupReadyAt"] = ts
-        elif to_status == ORDER_STATUS["DELIVERING"]:
-            changes["deliveringAt"] = ts
-        elif to_status == ORDER_STATUS["COMPLETED"]:
-            changes["completedAt"] = ts
-        elif to_status == ORDER_STATUS["CANCELLED"]:
-            text = str(reason or "").strip()[:50] or "商家拒单"
-            changes.update(
-                {
-                    "cancelledAt": ts,
-                    "cancelledBy": "merchant",
-                    "cancelReason": text,
-                }
-            )
-            if order["status"] == ORDER_STATUS["PENDING_ACCEPT"]:
-                changes.update({"refundStatus": "refunded", "refundedAt": ts})
-        elif to_status == ORDER_STATUS["CLOSED"]:
-            changes["closedAt"] = ts
+    changes = {"status": to_status, "updatedAt": ts}
+    if to_status == ORDER_STATUS["MAKING"]:
+        changes["acceptedAt"] = ts
+    elif to_status == ORDER_STATUS["WAITING_PICKUP"]:
+        changes["pickupReadyAt"] = ts
+    elif to_status == ORDER_STATUS["DELIVERING"]:
+        changes["deliveringAt"] = ts
+    elif to_status == ORDER_STATUS["COMPLETED"]:
+        changes["completedAt"] = ts
+    elif to_status == ORDER_STATUS["CANCELLED"]:
+        text = str(reason or "").strip()[:50] or "商家拒单"
+        changes.update({"cancelledAt": ts, "cancelledBy": "merchant", "cancelReason": text})
+        if order["status"] == ORDER_STATUS["PENDING_ACCEPT"]:
+            changes.update({"refundStatus": "refunded", "refundedAt": ts})
+    elif to_status == ORDER_STATUS["CLOSED"]:
+        changes["closedAt"] = ts
 
-        nxt = dict(order, **changes)
-        orders[idx] = nxt
-        data["orders"] = orders
-        if to_status in (ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"]):
-            coupon_service.release_for_order(data, order_no)
-            _restore_stock(data, nxt)
-        return _present(nxt)
+    nxt = dict(order, **changes)
+    if to_status in (ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"]):
+        coupon_service.release_for_order(db, row.user_id, order_no)
+        stock_service.restore(db, row.store_id, nxt)
+    _save(db, nxt)
+    return _present(nxt)
 
 
-# ---------- 评价 ----------
 def _score(value, name: str, required: bool = False, default: int | None = None) -> int | None:
     if value is None or value == "":
         if required:
@@ -544,8 +610,7 @@ def _score(value, name: str, required: bool = False, default: int | None = None)
     return n
 
 
-def review_order(db, order_no: str, params: dict | None, now=None) -> dict:
-    """订单评价：仅已完成且未评价的订单可提交；图片最多 3 张。"""
+def review_order(db: Session, user: User, order_no: str, params: dict | None, now=None) -> dict:
     p = params if isinstance(params, dict) else {}
     ts = now_ms(now)
     rating = _score(p.get("rating"), "总体评分", required=True)
@@ -556,64 +621,92 @@ def review_order(db, order_no: str, params: dict | None, now=None) -> dict:
     raw_images = p.get("images") if isinstance(p.get("images"), list) else []
     images = [str(i) for i in raw_images if isinstance(i, str) and i.strip()][:3]
 
-    with db.transaction() as data:
-        orders = data["orders"]
-        idx = next((i for i, o in enumerate(orders) if o.get("orderNo") == order_no), -1)
-        if idx < 0:
-            raise AppError("订单不存在", 404)
-        order = orders[idx]
-        if order.get("status") != ORDER_STATUS["COMPLETED"]:
-            raise AppError("订单完成后才能评价")
-        if order.get("reviewed"):
-            raise AppError("该订单已评价")
-        review = {
-            "rating": rating,
-            "taste": taste,
-            "packaging": packaging,
-            "service": service,
-            "content": content,
-            "images": images,
-            "anonymous": bool(p.get("anonymous")),
-            "createdAt": ts,
-        }
-        nxt = dict(order, reviewed=True, review=review, updatedAt=ts)
-        orders[idx] = nxt
-        data["orders"] = orders
-        data.setdefault("reviews", []).append({"orderNo": order_no, **review})
-        return _present(nxt)
+    row, order = _load_owned(db, order_no, user.id)
+    if order.get("status") != ORDER_STATUS["COMPLETED"]:
+        raise AppError("订单完成后才能评价")
+    if order.get("reviewed"):
+        raise AppError("该订单已评价")
+    review = {
+        "rating": rating,
+        "taste": taste,
+        "packaging": packaging,
+        "service": service,
+        "content": content,
+        "images": images,
+        "anonymous": bool(p.get("anonymous")),
+        "createdAt": ts,
+    }
+    nxt = dict(order, reviewed=True, review=review, updatedAt=ts)
+    _save(db, nxt)
+    return _present(nxt)
 
 
-# ---------- 售后 ----------
-def apply_after_sale(db, order_no: str, params: dict | None, now=None) -> dict:
-    """申请售后：已支付且未取消/关闭的订单可申请；审核中禁止重复申请。"""
+def apply_after_sale(db: Session, user: User, order_no: str, params: dict | None, now=None) -> dict:
     p = params if isinstance(params, dict) else {}
     ts = now_ms(now)
     sale_type = str(p.get("type") or "仅退款").strip()[:20]
     reason = str(p.get("reason") or "").strip()[:200]
     if not reason:
         raise AppError("请填写售后原因")
-    with db.transaction() as data:
-        orders = data["orders"]
-        idx = next((i for i, o in enumerate(orders) if o.get("orderNo") == order_no), -1)
-        if idx < 0:
-            raise AppError("订单不存在", 404)
-        order = orders[idx]
-        if order.get("status") in (ORDER_STATUS["PENDING_PAY"], ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"]):
-            raise AppError("当前订单状态不支持申请售后")
-        existing = order.get("afterSale")
-        if existing:
-            if existing.get("status") == "pending":
-                raise AppError("售后审核中，请勿重复申请")
-            raise AppError("该订单已申请过售后")
-        after_sale = {
-            "id": "as" + str(ts),
-            "type": sale_type,
-            "reason": reason,
-            "status": "pending",
-            "progressText": "商家审核中",
-            "appliedAt": ts,
-        }
-        nxt = dict(order, afterSale=after_sale, updatedAt=ts)
-        orders[idx] = nxt
-        data["orders"] = orders
-        return _present(nxt)
+    row, order = _load_owned(db, order_no, user.id)
+    if order.get("status") != ORDER_STATUS["COMPLETED"]:
+        raise AppError("订单完成后才能申请售后")
+    existing = order.get("afterSale")
+    if existing:
+        if existing.get("status") == "pending":
+            raise AppError("售后审核中，请勿重复申请")
+        raise AppError("该订单已申请过售后")
+    after_sale = {
+        "id": "as" + str(ts),
+        "type": sale_type,
+        "reason": reason,
+        "status": "pending",
+        "progressText": "商家审核中",
+        "appliedAt": ts,
+    }
+    nxt = dict(order, afterSale=after_sale, updatedAt=ts)
+    _save(db, nxt)
+    return _present(nxt)
+
+
+def list_after_sales(db: Session) -> list:
+    items = []
+    for row in db.query(Order).order_by(Order.created_at.desc()).all():
+        payload = dict(row.payload or {})
+        sale = payload.get("afterSale")
+        if sale:
+            items.append({"orderNo": row.order_no, "userId": row.user_id, "storeId": row.store_id, **sale})
+    return items
+
+
+def review_after_sale(db: Session, sale_id: str, decision: str, note: str | None = None) -> dict:
+    if decision not in ("approved", "rejected"):
+        raise AppError("请选择同意或拒绝")
+    for row in db.query(Order).all():
+        payload = dict(row.payload or {})
+        sale = payload.get("afterSale") or {}
+        if sale.get("id") != sale_id:
+            continue
+        if sale.get("status") != "pending":
+            raise AppError("该售后已处理")
+        ts = now_ms()
+        sale = dict(sale)
+        sale["status"] = decision
+        sale["progressText"] = "已同意" if decision == "approved" else "已拒绝"
+        sale["reviewedAt"] = ts
+        sale["note"] = str(note or "").strip()[:200]
+        if decision == "approved" and payload.get("paidAt"):
+            payload["refundStatus"] = "refunded"
+            payload["refundedAt"] = ts
+        payload["afterSale"] = sale
+        payload["updatedAt"] = ts
+        _save(db, payload)
+        return {"orderNo": row.order_no, **sale}
+    raise AppError("售后单不存在", 404)
+
+
+def close_expired_job(db: Session) -> int:
+    before = db.query(Order).filter(Order.status == ORDER_STATUS["PENDING_PAY"]).count()
+    refresh_expired(db)
+    after = db.query(Order).filter(Order.status == ORDER_STATUS["PENDING_PAY"]).count()
+    return max(0, before - after)

@@ -259,6 +259,16 @@
   color: #ffffff;
 }
 
+.add-btn.soldout {
+  width: auto;
+  min-width: 88rpx;
+  padding: 0 12rpx;
+  border-radius: 26rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 52rpx;
+}
+
 .dish-empty {
   padding-top: 140rpx;
 }

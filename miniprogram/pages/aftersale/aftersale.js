@@ -27,6 +27,7 @@ Page({
   },
 
   onShow() {
+    if (!ui.requireLogin('/pages/aftersale/aftersale?orderNo=' + this._orderNo)) return;
     this.load();
   },
 
@@ -40,9 +41,9 @@ Page({
       }
       let eligible = true;
       let tip = '';
-      if (['PENDING_PAY', 'CANCELLED', 'CLOSED'].indexOf(order.status) >= 0) {
+      if (order.status !== 'COMPLETED') {
         eligible = false;
-        tip = '当前订单状态不支持申请售后';
+        tip = '订单完成后才能申请售后';
       } else if (order.afterSale) {
         eligible = false;
         tip = order.afterSale.status === 'pending' ? '售后审核中，请勿重复申请' : '该订单已申请过售后';
@@ -84,7 +85,7 @@ Page({
   async onSubmit() {
     if (this.data.submitting) return;
     if (!this.data.eligible) {
-      ui.toast(this.data.ineligibleTip || '当前订单状态不支持申请售后');
+      ui.toast(this.data.ineligibleTip || '订单完成后才能申请售后');
       return;
     }
     const reason = String(this.data.reason || '').trim();

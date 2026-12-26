@@ -1,9 +1,9 @@
 // 收货地址页：地址列表、新增/编辑、设为默认、删除（二次确认）；外卖订单必须至少有一个有效地址
 import { api } from '../api.js';
-import { state } from '../store.js';
+import { state, requireLogin } from '../store.js';
 import { appEl, esc, toast, showModal, navbar } from '../ui.js';
 
-let page = { selectMode: false, form: null, saving: false };
+let page = { selectMode: false, fromMenu: false, form: null, saving: false };
 
 function renderForm() {
   const f = page.form;
@@ -16,21 +16,27 @@ function renderForm() {
     '<label class="form-label">详细地址</label><textarea id="addr-detail" class="textarea" maxlength="120" placeholder="请输入详细地址（不少于 5 个字）">' + esc(f.detail || '') + '</textarea>' +
     '<label class="switch-row"><span>设为默认地址</span><button class="switch ' + (f.isDefault ? 'on' : '') + '" data-action="address-form-default"><i></i></button></label>' +
     '</div>' +
-    '<div class="form-actions"><button class="btn primary block ' + (page.saving ? 'disabled' : '') + '" data-action="address-save">' + (page.saving ? '保存中…' : '保存地址') + '</button></div>' +
+    '<div class="form-actions"><button class="btn ghost block" data-action="address-form-cancel">取消</button>' +
+    '<button class="btn primary block ' + (page.saving ? 'disabled' : '') + '" data-action="address-save">' + (page.saving ? '保存中…' : '保存地址') + '</button></div>' +
     '</main>';
+  // 返回键改为取消表单（回退到列表），避免当前哈希即 #/address 时跳转无响应被困在表单
+  const backBtn = appEl.querySelector('[data-action="go-back"]');
+  if (backBtn) backBtn.dataset.action = 'address-form-cancel';
 }
 
 export async function render(route) {
-  if (route && route.query && route.query.get('select') === '1') {
-    page.selectMode = true;
-    state.addressSelectMode = true;
-  }
+  // 每次渲染按当前查询参数重置选择模式，避免从结算页返回后状态残留
+  page.selectMode = !!(route && route.query && route.query.get('select') === '1');
+  page.fromMenu = !!(route && route.query && route.query.get('from') === 'menu');
+  const redirect = page.selectMode ? 'address?select=1' + (page.fromMenu ? '&from=menu' : '') : 'address';
+  if (!requireLogin(redirect)) return;
+  state.addressSelectMode = page.selectMode;
   if (!page.form) {
     try {
       const data = await api.listAddresses();
       state.addresses = data.addresses || [];
     } catch (err) {
-      appEl.innerHTML = navbar('收货地址', page.selectMode ? '#/checkout' : '#/profile') +
+      appEl.innerHTML = navbar('收货地址', page.selectMode ? (page.fromMenu ? '#/menu' : '#/checkout') : '#/profile') +
         '<div class="empty"><div class="empty-icon" data-icon="refresh"></div><div class="empty-text">' + esc(err.message || '加载失败') + '</div>' +
         '<button class="empty-btn" data-action="reload">重新加载</button></div>';
       return;
@@ -61,7 +67,7 @@ export async function render(route) {
       '<button class="empty-btn" data-action="address-add">新增收货地址</button></div>';
 
   appEl.innerHTML =
-    navbar('收货地址', page.selectMode ? '#/checkout' : '#/profile') +
+    navbar('收货地址', page.selectMode ? (page.fromMenu ? '#/menu' : '#/checkout') : '#/profile') +
     '<main class="page address-page">' +
     (page.selectMode ? '<div class="cart-type-tip">请选择一个收货地址用于本次外卖配送</div>' : '') +
     '<div class="address-list">' + listHtml + '</div>' +
@@ -71,10 +77,18 @@ export async function render(route) {
 
 function refresh() {
   page.form = null;
-  return render({ query: new URLSearchParams(page.selectMode ? { select: '1' } : {}) });
+  const query = {};
+  if (page.selectMode) query.select = '1';
+  if (page.fromMenu) query.from = 'menu';
+  return render({ query: new URLSearchParams(query) });
 }
 
 export const actions = {
+  'address-form-cancel': function () {
+    page.form = null;
+    page.saving = false;
+    refresh();
+  },
   'address-add': function () {
     page.form = { id: null, name: '', phone: '', detail: '', isDefault: !(state.addresses || []).length };
     renderForm();
@@ -154,7 +168,7 @@ export const actions = {
     state.selectedAddressId = id;
     state.addressSelectMode = false;
     page.selectMode = false;
-    location.hash = '#/checkout';
+    location.hash = page.fromMenu ? '#/menu' : '#/checkout';
   },
 };
 

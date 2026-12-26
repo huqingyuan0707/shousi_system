@@ -36,13 +36,13 @@ test('store-service：默认国贸店、外卖配送；可切换门店与取餐�
 
 // ---------- 用户服务 ----------
 
-test('user-service：未登录返回 null；登录默认昵称；退出登录', () => {
+test('user-service：未登录返回 null；登录默认昵称；退出登录', async () => {
   assert.equal(userService.getUser(), null);
-  const u1 = userService.login('  ');
+  const u1 = await userService.login('  ');
   assert.equal(u1.nickname, '食客');
   assert.equal(userService.getUser().nickname, '食客');
 
-  const u2 = userService.login('  小寿司  ');
+  const u2 = await userService.login('  小寿司  ');
   assert.equal(u2.nickname, '小寿司');
   assert.equal(userService.getUser().nickname, '小寿司');
 

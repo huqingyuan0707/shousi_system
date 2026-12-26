@@ -259,7 +259,7 @@ test('payOrder：已取消或超时关闭的订单不可支付', async () => {
   const timed = orderService.createOrder(deliveryParams(cartWith('ebi'), { now: now }));
   await assert.rejects(
     () => orderService.payOrder(timed.orderNo, { now: now + RULES.payTimeoutMinutes * 60 * 1000 + 1 }),
-    /超时关闭/
+    /订单已取消/
   );
 });
 
@@ -294,15 +294,30 @@ test('cancelOrder：待接单（已支付）可取消，模拟原路退款并退
   void cart;
 });
 
-test('cancelOrder：制作中/已完成不可取消', async () => {
-  const order = orderService.createOrder(deliveryParams(cartWith('ebi')));
-  await orderService.payOrder(order.orderNo);
-  orderService.transitionOrder(order.orderNo, ORDER_STATUS.MAKING);
-  assert.throws(() => orderService.cancelOrder(order.orderNo), /商家已接单，无法取消/);
+test('cancelOrder：制作中/待取餐可取消；配送中/已完成不可取消', async () => {
+  const making = orderService.createOrder(deliveryParams(cartWith('ebi')));
+  await orderService.payOrder(making.orderNo);
+  orderService.transitionOrder(making.orderNo, ORDER_STATUS.MAKING);
+  const cancelledMaking = orderService.cancelOrder(making.orderNo);
+  assert.equal(cancelledMaking.status, ORDER_STATUS.CANCELLED);
+  assert.equal(cancelledMaking.refundStatus, 'refunded');
 
-  orderService.transitionOrder(order.orderNo, ORDER_STATUS.DELIVERING);
-  orderService.transitionOrder(order.orderNo, ORDER_STATUS.COMPLETED);
-  assert.throws(() => orderService.cancelOrder(order.orderNo), /订单已完成，无法取消/);
+  const waiting = orderService.createOrder(pickupParams(cartWith('miso')));
+  await orderService.payOrder(waiting.orderNo);
+  orderService.transitionOrder(waiting.orderNo, ORDER_STATUS.MAKING);
+  orderService.transitionOrder(waiting.orderNo, ORDER_STATUS.WAITING_PICKUP);
+  const cancelledWaiting = orderService.cancelOrder(waiting.orderNo);
+  assert.equal(cancelledWaiting.status, ORDER_STATUS.CANCELLED);
+  assert.equal(cancelledWaiting.refundStatus, 'refunded');
+
+  const delivering = orderService.createOrder(deliveryParams(cartWith('ebi')));
+  await orderService.payOrder(delivering.orderNo);
+  orderService.transitionOrder(delivering.orderNo, ORDER_STATUS.MAKING);
+  orderService.transitionOrder(delivering.orderNo, ORDER_STATUS.DELIVERING);
+  assert.throws(() => orderService.cancelOrder(delivering.orderNo), /当前订单状态无法取消，请联系商家/);
+
+  orderService.transitionOrder(delivering.orderNo, ORDER_STATUS.COMPLETED);
+  assert.throws(() => orderService.cancelOrder(delivering.orderNo), /订单已完成，无法取消/);
 });
 
 test('rejectOrder：商家拒单必须填写原因；仅待接单可拒单；模拟退款并回补库存/优惠券', async () => {
@@ -387,12 +402,12 @@ test('超时未支付：读取时自动置为超时关闭，回补库存并退�
 
   const after = orderService.getOrder(order.orderNo, deadline);
   assert.equal(after.status, ORDER_STATUS.CLOSED);
-  assert.equal(after.statusText, '超时关闭');
+  assert.equal(after.statusText, '已取消');
   assert.equal(after.closedAt, deadline);
   assert.equal(menuService.stockRemaining('salmon-nigiri'), 20);
   assert.equal(couponService.getCoupon('c68').state, 'available');
 
-  assert.throws(() => orderService.cancelOrder(order.orderNo, deadline), /订单已超时关闭/);
+  assert.throws(() => orderService.cancelOrder(order.orderNo, deadline), /订单已取消/);
 });
 
 test('listOrders：按下单时间倒序，且按状态 Tab 筛选（全部/待付款/待取餐/配送中/已完成/已取消）', async () => {
@@ -472,9 +487,14 @@ test('reviewOrder：仅已完成订单可评价；总体评分必选；已评价
 
 test('applyAfterSale：状态校验、原因必填、审核中禁止重复申请', async () => {
   const order = orderService.createOrder(deliveryParams(cartWith('ebi')));
-  assert.throws(() => orderService.applyAfterSale(order.orderNo, { reason: '少送' }), /当前订单状态不支持申请售后/);
+  assert.throws(() => orderService.applyAfterSale(order.orderNo, { reason: '少送' }), /订单完成后才能申请售后/);
 
   await orderService.payOrder(order.orderNo);
+  assert.throws(() => orderService.applyAfterSale(order.orderNo, { reason: '少送一份' }), /订单完成后才能申请售后/);
+
+  orderService.transitionOrder(order.orderNo, ORDER_STATUS.MAKING);
+  orderService.transitionOrder(order.orderNo, ORDER_STATUS.DELIVERING);
+  orderService.transitionOrder(order.orderNo, ORDER_STATUS.COMPLETED);
   assert.throws(() => orderService.applyAfterSale(order.orderNo, { reason: '  ' }), /请填写售后原因/);
 
   const applied = orderService.applyAfterSale(order.orderNo, { type: '仅退款', reason: '少送一份' });
@@ -488,7 +508,7 @@ test('applyAfterSale：状态校验、原因必填、审核中禁止重复申请
   // 已取消订单不支持售后
   const other = orderService.createOrder(deliveryParams(cartWith('ebi')));
   orderService.cancelOrder(other.orderNo);
-  assert.throws(() => orderService.applyAfterSale(other.orderNo, { reason: '少送' }), /当前订单状态不支持申请售后/);
+  assert.throws(() => orderService.applyAfterSale(other.orderNo, { reason: '少送' }), /订单完成后才能申请售后/);
 });
 
 // ---------- 全链路 ----------

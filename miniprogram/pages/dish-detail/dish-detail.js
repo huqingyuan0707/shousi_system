@@ -4,6 +4,18 @@ const { calcUnitPrice, defaultOptionId } = require('../../utils/pricing');
 const { formatMoney } = require('../../utils/format');
 const ui = require('../../utils/ui');
 const { RULES } = require('../../config/rules');
+const storeService = require('../../services/store-service');
+
+function blockIfNeedAddress() {
+  if (storeService.getDeliveryType() !== 'delivery') return false;
+  const store = storeService.getCurrentStore();
+  if (!store || !store.supportsDelivery) return false;
+  const addressService = require('../../services/address-service');
+  if (addressService.listAddresses().length) return false;
+  ui.toast('请先选择收货地址');
+  wx.navigateTo({ url: '/pages/address/address?select=1&from=menu' });
+  return true;
+}
 
 // 备注类规格组：默认选中默认选项，不要求用户必须操作
 function isRemarkGroup(group) {
@@ -192,6 +204,7 @@ Page({
   },
 
   onAddCart() {
+    if (blockIfNeedAddress()) return;
     const payload = this.validateBeforeAdd();
     if (!payload) return;
     try {
@@ -213,6 +226,7 @@ Page({
   },
 
   onBuyNow() {
+    if (blockIfNeedAddress()) return;
     const payload = this.validateBeforeAdd();
     if (!payload) return;
     try {

@@ -95,7 +95,7 @@ STATUS_TEXT = {
     "DELIVERING": "配送中",
     "COMPLETED": "已完成",
     "CANCELLED": "已取消",
-    "CLOSED": "超时关闭",
+    "CLOSED": "已取消",
     # 兼容旧数据：历史订单状态 PAID
     "PAID": "制作中",
 }
@@ -117,8 +117,8 @@ REFUND_STATUS_TEXT = {
 TRANSITIONS = {
     "PENDING_PAY": ["PENDING_ACCEPT", "CANCELLED", "CLOSED"],
     "PENDING_ACCEPT": ["MAKING", "CANCELLED"],
-    "MAKING": ["WAITING_PICKUP", "DELIVERING"],
-    "WAITING_PICKUP": ["COMPLETED"],
+    "MAKING": ["WAITING_PICKUP", "DELIVERING", "CANCELLED"],
+    "WAITING_PICKUP": ["COMPLETED", "CANCELLED"],
     "DELIVERING": ["COMPLETED"],
     "COMPLETED": [],
     "CANCELLED": [],

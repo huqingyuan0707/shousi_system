@@ -1,11 +1,16 @@
 // 首页点单页：门店/自取外卖切换、搜索入口、活动提示、左分类右商品、商品加购、悬浮购物车栏、底部 Tab
 import { state, currentStore, dishById } from '../store.js';
+import { api } from '../api.js';
 import * as cartLib from '../cart.js';
 import { formatMoney, formatPriceShort } from '../format.js';
 import { appEl, layerEl, esc, toast, navbar, tabbar, dishImg, stars, animateAdd } from '../ui.js';
 
 export function addDishToCart(dish, selections, qty, silent) {
   if (!dish) return false;
+  if (needsDeliveryAddress()) {
+    goSelectAddress();
+    return false;
+  }
   if (dish.onSale === false) {
     toast('商品已下架');
     return false;
@@ -28,6 +33,38 @@ export function addDishToCart(dish, selections, qty, silent) {
   }
   if (!silent) toast('已加入购物车');
   return true;
+}
+
+async function loadAddresses() {
+  try {
+    const data = await api.listAddresses();
+    state.addresses = (data && data.addresses) || [];
+  } catch (e) {
+    if (!(state.addresses || []).length) state.addresses = [];
+  }
+  state.addressesReady = true;
+}
+
+function needsDeliveryAddress() {
+  if (state.deliveryType !== 'delivery') return false;
+  const store = currentStore();
+  if (!store.supportsDelivery) return false;
+  return !(state.addresses || []).length;
+}
+
+function goSelectAddress() {
+  toast('请先选择收货地址');
+  location.hash = '#/address?select=1&from=menu';
+}
+
+export async function ensureDeliveryReady() {
+  if (state.deliveryType !== 'delivery') return true;
+  const store = currentStore();
+  if (!store.supportsDelivery) return true;
+  if (!state.addressesReady || !(state.addresses || []).length) await loadAddresses();
+  if (!needsDeliveryAddress()) return true;
+  goSelectAddress();
+  return false;
 }
 
 function defaultSelectionsMap(dish) {
@@ -165,7 +202,17 @@ export function closePopup() {
   syncPopup();
 }
 
-export function render() {
+export async function render() {
+  if (state.deliveryType === 'delivery' && currentStore().supportsDelivery) {
+    await loadAddresses();
+    if (needsDeliveryAddress()) {
+      goSelectAddress();
+      return;
+    }
+  } else if (!(state.addresses || []).length) {
+    loadAddresses();
+  }
+  cartLib.persistInvalidUnchecked(dishById);
   state.cart = cartLib.loadCart();
   const store = currentStore();
   const rules = state.meta.rules;
@@ -178,7 +225,7 @@ export function render() {
   }
   const active = state.activeCategoryId;
   const cart = state.cart;
-  const checked = cartLib.checkedItems(cart);
+  const checked = cartLib.settleableItems(cart, dishById);
   const amounts = cartLib.calcOrderAmounts(checked, state.deliveryType, null, state.dishes);
 
   const dishes = state.dishes.filter(function (d) {
@@ -316,7 +363,7 @@ export function render() {
     (deliveryDisabled ? '（本店不支持）' : '') +
     '</button>' +
     '</div></div>' +
-    '<button class="search-entry" data-action="go-hash" data-target="#/search"><span class="search-entry-icon" data-icon="search"></span><span>搜索寿司、刺身、卷物</span></button>' +
+    '<button class="search-entry" data-action="menu-search"><span class="search-entry-icon" data-icon="search"></span><span>搜索寿司、刺身、卷物</span></button>' +
     '<div class="notice' + (noticeError ? ' error' : '') + '">' +
     esc(noticeText) +
     '</div>' +
@@ -351,6 +398,10 @@ export function render() {
 }
 
 export const actions = {
+  'menu-search': async function () {
+    if (!(await ensureDeliveryReady())) return;
+    location.hash = '#/search';
+  },
   'select-category': function (el) {
     if (!el.dataset.id || el.dataset.id === state.activeCategoryId) return;
     state.activeCategoryId = el.dataset.id;
@@ -365,13 +416,33 @@ export const actions = {
     }
     if (!type || type === state.deliveryType) return;
     state.deliveryType = type;
+    if (type === 'delivery') {
+      api
+        .listAddresses()
+        .then(function (data) {
+          state.addresses = (data && data.addresses) || [];
+          if (!state.addresses.length) {
+            toast('请先选择收货地址');
+            location.hash = '#/address?select=1&from=menu';
+            return;
+          }
+          render();
+        })
+        .catch(function () {
+          toast('请先选择收货地址');
+          location.hash = '#/address?select=1&from=menu';
+        });
+      return;
+    }
     render();
   },
-  'dish-open': function (el) {
+  'dish-open': async function (el) {
     if (!el.dataset.id) return;
+    if (!(await ensureDeliveryReady())) return;
     location.hash = '#/dish/' + encodeURIComponent(el.dataset.id);
   },
-  'dish-add': function (el) {
+  'dish-add': async function (el) {
+    if (!(await ensureDeliveryReady())) return;
     const dish = dishById(el.dataset.id);
     if (!dish) return;
     // 与小程序一致：需选规格的商品直接进详情页选规格，不在列表弹规格窗
@@ -408,7 +479,8 @@ export const actions = {
     state.popup.qty = next;
     syncPopup();
   },
-  'popup-confirm': function () {
+  'popup-confirm': async function () {
+    if (!(await ensureDeliveryReady())) return;
     if (!state.popup) return;
     const dish = dishById(state.popup.dishId);
     if (!dish) return;
@@ -417,17 +489,25 @@ export const actions = {
       render();
     }
   },
-  'go-cart': function () {
+  'go-cart': async function () {
+    if (!(await ensureDeliveryReady())) return;
     if (!cartLib.loadCart().length) {
       toast('购物车是空的，先去点餐吧');
       return;
     }
     location.hash = '#/cart';
   },
-  'menu-checkout': function () {
-    const checked = cartLib.checkedItems(cartLib.loadCart());
+  'menu-checkout': async function () {
+    if (!(await ensureDeliveryReady())) return;
+    cartLib.persistInvalidUnchecked(dishById);
+    const checked = cartLib.settleableItems(cartLib.loadCart(), dishById);
     if (!checked.length) {
       toast('请先选择商品');
+      return;
+    }
+    if (state.deliveryType === 'delivery' && !(state.addresses || []).length) {
+      toast('请先选择收货地址');
+      location.hash = '#/address?select=1&from=menu';
       return;
     }
     const amounts = cartLib.calcOrderAmounts(checked, state.deliveryType, null, state.dishes);

@@ -49,9 +49,9 @@ function failedView(order) {
 }
 
 function cancelledView(order, isTimeout) {
-  const title = isTimeout ? '支付超时，订单已关闭' : '订单已取消';
+  const title = isTimeout ? '已取消' : '订单已取消';
   const sub = isTimeout
-    ? '订单超过支付时限已自动关闭，库存与优惠券已退回'
+    ? '订单超过支付时限已取消，库存与优惠券已退回'
     : (order.cancelReason || '订单已取消') + (order.refundStatus === 'refunded' ? ' · 已原路退款' : '');
   return (
     '<main class="page result-page">' +

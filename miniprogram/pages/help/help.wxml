@@ -6,7 +6,7 @@
     <view class="tiny muted store-line">营业时间 {{store.businessHours}}</view>
     <view class="tiny muted store-line">{{store.address}}</view>
     <view class="btn-row">
-      <view class="btn btn-primary flex1" bindtap="onCall">📞 拨打门店电话</view>
+      <view class="btn btn-primary flex1" bindtap="onCall">联系商家</view>
       <view class="btn btn-ghost flex1" bindtap="onOnlineService">在线客服</view>
     </view>
   </view>

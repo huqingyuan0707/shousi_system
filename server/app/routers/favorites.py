@@ -1,51 +1,53 @@
 """收藏商品接口。"""
 from __future__ import annotations
 
-from typing import Any
-
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from ..data import DISHES, get_dish_by_id
+from ..auth import current_user, get_db_session
+from ..config import STORES
+from ..data import get_dish_by_id
 from ..errors import AppError
-from ..services.order_service import stock_map
+from ..models import Favorite, User
+from ..services.stock_service import stock_map
 from .meta import enrich_dish
 
 router = APIRouter(prefix="/api/favorites", tags=["favorites"])
 
 
 class FavoriteBody(BaseModel):
-    dishId: Any = None
+    dishId: str | None = None
 
 
-def _favorites_payload(data: dict) -> dict:
-    ids = [i for i in (data.get("favorites") or []) if get_dish_by_id(i)]
-    stock = stock_map(data)
+def _payload(db: Session, user_id: str) -> dict:
+    ids = [f.dish_id for f in db.query(Favorite).filter(Favorite.user_id == user_id) if get_dish_by_id(f.dish_id)]
+    stock = stock_map(db, STORES[0]["id"])
     dishes = [enrich_dish(get_dish_by_id(i), stock.get(i), True) for i in ids]
     return {"favorites": ids, "dishes": dishes}
 
 
 @router.get("")
-def list_favorites(request: Request):
-    with request.app.state.db.transaction() as data:
-        return _favorites_payload(data)
+def list_favorites(db: Session = Depends(get_db_session), user: User = Depends(current_user)):
+    return _payload(db, user.id)
 
 
 @router.post("")
-def add_favorite(request: Request, body: FavoriteBody):
+def add_favorite(body: FavoriteBody, db: Session = Depends(get_db_session), user: User = Depends(current_user)):
     dish = get_dish_by_id(body.dishId)
     if not dish:
         raise AppError("菜品不存在")
-    with request.app.state.db.transaction() as data:
-        ids = [i for i in (data.get("favorites") or []) if i in {d["id"] for d in DISHES}]
-        if dish["id"] not in ids:
-            ids.append(dish["id"])
-        data["favorites"] = ids
-        return _favorites_payload(data)
+    exists = (
+        db.query(Favorite).filter(Favorite.user_id == user.id, Favorite.dish_id == dish["id"]).one_or_none()
+    )
+    if not exists:
+        db.add(Favorite(user_id=user.id, dish_id=dish["id"]))
+        db.flush()
+    return _payload(db, user.id)
 
 
 @router.delete("/{dish_id}")
-def remove_favorite(request: Request, dish_id: str):
-    with request.app.state.db.transaction() as data:
-        data["favorites"] = [i for i in (data.get("favorites") or []) if i != dish_id]
-        return _favorites_payload(data)
+def remove_favorite(dish_id: str, db: Session = Depends(get_db_session), user: User = Depends(current_user)):
+    db.query(Favorite).filter(Favorite.user_id == user.id, Favorite.dish_id == dish_id).delete()
+    db.flush()
+    return _payload(db, user.id)

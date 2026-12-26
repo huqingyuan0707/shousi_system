@@ -91,6 +91,7 @@
         <view class="goods-main">
           <view class="goods-name">{{item.name}}</view>
           <view class="goods-spec">{{item.specText}}</view>
+          <view wx:if="{{item.invalid}}" class="invalid-tag">{{item.invalidText}}</view>
         </view>
         <view class="goods-right">
           <view class="goods-price">{{item.subtotalText}}</view>

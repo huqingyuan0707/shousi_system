@@ -121,14 +121,7 @@
       <view class="tiny muted">{{reviewView.author}} · {{reviewView.timeText}}</view>
     </view>
 
-    <!-- 演示操作 -->
-    <view class="card demo-card" wx:if="{{demoButtons.length}}">
-      <view class="card-title">演示操作（模拟商家 / 骑手）</view>
-      <view class="tiny muted demo-tip">真实业务中由商家端、骑手端触发，这里用于体验订单状态流转</view>
-      <view class="btn-row">
-        <view wx:for="{{demoButtons}}" wx:key="id" wx:for-item="b" class="btn btn-dark flex1 demo-btn" data-act="{{b.id}}" bindtap="onDemo">{{b.text}}</view>
-      </view>
-    </view>
+    <!-- 履约操作由商家后台处理 -->
 
     <view class="detail-pad"></view>
 

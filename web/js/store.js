@@ -1,5 +1,5 @@
 // 全局状态与本地持久化（订单/地址等在后端，购物车/登录态/当前门店在 localStorage）
-import { api } from './api.js';
+import { api, getToken, setToken } from './api.js';
 import * as cartLib from './cart.js';
 
 const STORE_KEY = 'shousi:web:store';
@@ -47,6 +47,7 @@ export const state = {
 
 function loadUser() {
   try {
+    if (!getToken()) return null;
     const raw = localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (e) {
@@ -62,6 +63,14 @@ export function setUser(user) {
   } catch (e) {
     // 忽略存储异常
   }
+  if (!user) setToken('');
+}
+
+export async function loginWithNickname(nickname) {
+  const data = await api.login(nickname);
+  setToken(data.token);
+  setUser(data.user);
+  return data.user;
 }
 
 export function currentStore() {
@@ -99,7 +108,7 @@ export function categoryName(id) {
 }
 
 export async function loadBase() {
-  const results = await Promise.all([api.getMeta(), api.getMenu()]);
+  const results = await Promise.all([api.getMeta(), api.getMenu(state.currentStoreId)]);
   state.meta = results[0];
   state.categories = results[1].categories || [];
   state.dishes = results[1].dishes || [];
@@ -112,13 +121,20 @@ export async function loadBase() {
     });
     if (!exists) setCurrentStore(state.meta.stores[0].id);
   }
-  state.pickupTime = (state.meta.pickupTimeSlots || [])[0] || '尽快取餐';
+  state.pickupTime = '';
   state.deliveryTime = (state.meta.deliveryTimeSlots || [])[0] || '尽快送达';
+}
+
+export function requireLogin(redirect) {
+  if (state.user && getToken()) return true;
+  const target = redirect || 'profile';
+  location.hash = '#/login?redirect=' + encodeURIComponent(target);
+  return false;
 }
 
 // 刷新菜单（库存 / 收藏变化后调用）
 export async function refreshMenu() {
-  const menu = await api.getMenu();
+  const menu = await api.getMenu(state.currentStoreId);
   state.dishes = menu.dishes || [];
   state.favorites = menu.favorites || [];
 }

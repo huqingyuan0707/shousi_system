@@ -89,7 +89,7 @@
         <text class="bar-cart-icon">🛒</text>
         <text wx:if="{{cartCount > 0}}" class="pill-badge bar-cart-badge">{{cartCount}}</text>
       </view>
-      <view class="btn btn-ghost flex1 {{unavailableText || !specComplete ? 'btn-disabled' : ''}} {{justAdded ? 'anim-add' : ''}}" bindtap="onAddCart">加入购物车</view>
+      <view class="btn btn-ghost flex1 {{unavailableText || !specComplete ? 'btn-disabled' : ''}} {{justAdded ? 'anim-add' : ''}}" bindtap="onAddCart">{{unavailableText === '已售罄' ? '已售罄' : '加入购物车'}}</view>
       <view class="btn btn-primary flex1 {{unavailableText || !specComplete ? 'btn-disabled' : ''}}" bindtap="onBuyNow">{{unavailableText || '立即下单'}}</view>
     </view>
   </block>

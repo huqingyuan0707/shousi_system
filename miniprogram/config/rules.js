@@ -13,7 +13,7 @@ const RULES = {
 // 填入后端地址（如 'http://127.0.0.1:8000'，真机需已备案域名或在开发者工具关闭域名校验）后自动优先调 /api/**。
 // mode: 'auto' 网络不可用时兜底本地实现（业务错误 detail 仍原样抛出）；'api' 严格模式不兜底。
 const API_CONFIG = {
-  baseUrl: '',
+  baseUrl: 'http://127.0.0.1:8000',
   mode: 'auto',
   timeoutMs: 8000
 };
@@ -138,7 +138,7 @@ const STATUS_TEXT = {
   DELIVERING: '配送中',
   COMPLETED: '已完成',
   CANCELLED: '已取消',
-  CLOSED: '超时关闭',
+  CLOSED: '已取消',
   PAID: '制作中' // 兼容历史订单
 };
 
@@ -154,8 +154,8 @@ const DELIVERY_TYPE = { DELIVERY: 'delivery', PICKUP: 'pickup' };
 const TRANSITIONS = {
   PENDING_PAY: ['PENDING_ACCEPT', 'CANCELLED', 'CLOSED'],
   PENDING_ACCEPT: ['MAKING', 'CANCELLED'],
-  MAKING: ['WAITING_PICKUP', 'DELIVERING'],
-  WAITING_PICKUP: ['COMPLETED'],
+  MAKING: ['WAITING_PICKUP', 'DELIVERING', 'CANCELLED'],
+  WAITING_PICKUP: ['COMPLETED', 'CANCELLED'],
   DELIVERING: ['COMPLETED'],
   COMPLETED: [],
   CANCELLED: [],

@@ -351,7 +351,7 @@ async function payOrder(orderNo, options) {
     return present(order); // 幂等：不重复扣款
   }
   if (order.status === ORDER_STATUS.CANCELLED) throw new Error('订单已取消，无法支付');
-  if (order.status === ORDER_STATUS.CLOSED) throw new Error('订单已超时关闭，请重新下单');
+  if (order.status === ORDER_STATUS.CLOSED) throw new Error('订单已取消，请重新下单');
   if (order.status !== ORDER_STATUS.PENDING_PAY) throw new Error('当前订单状态不可支付');
 
   const result = await payment.pay(order, { channel: opts.channel, simulateFail: !!opts.simulateFail });
@@ -386,7 +386,7 @@ async function payOrder(orderNo, options) {
   return present(paid);
 }
 
-// 取消订单：待付款 / 待接单可取消；重复取消幂等；已支付订单模拟原路退款并退回优惠券
+// 取消订单：待付款 / 待接单 / 制作中 / 待取餐可取消；重复取消幂等；已支付订单模拟原路退款并退回优惠券
 function cancelOrder(orderNo, now, reason) {
   const ts = nowMs(now);
   const list = refreshExpired(ts);
@@ -396,13 +396,20 @@ function cancelOrder(orderNo, now, reason) {
   if (idx < 0) throw new Error('订单不存在');
   const order = list[idx];
   if (order.status === ORDER_STATUS.CANCELLED) return present(order);
-  if (order.status === ORDER_STATUS.CLOSED) throw new Error('订单已超时关闭');
+  if (order.status === ORDER_STATUS.CLOSED) throw new Error('订单已取消');
   if (order.status === ORDER_STATUS.COMPLETED) throw new Error('订单已完成，无法取消');
-  if (order.status !== ORDER_STATUS.PENDING_PAY && order.status !== ORDER_STATUS.PENDING_ACCEPT) {
-    throw new Error('商家已接单，无法取消，请联系商家');
+  const cancellable = [
+    ORDER_STATUS.PENDING_PAY,
+    ORDER_STATUS.PENDING_ACCEPT,
+    ORDER_STATUS.MAKING,
+    ORDER_STATUS.WAITING_PICKUP,
+    'PAID'
+  ];
+  if (cancellable.indexOf(order.status) < 0) {
+    throw new Error('当前订单状态无法取消，请联系商家');
   }
 
-  const wasPaid = order.status === ORDER_STATUS.PENDING_ACCEPT || !!order.paidAt;
+  const wasPaid = order.status !== ORDER_STATUS.PENDING_PAY || !!order.paidAt;
   const next = Object.assign({}, order, {
     status: ORDER_STATUS.CANCELLED,
     cancelledAt: ts,
@@ -546,7 +553,7 @@ function reviewOrder(orderNo, params, now) {
   return present(next);
 }
 
-// 申请售后：已支付且未取消/关闭的订单可申请；审核中禁止重复申请
+// 申请售后：仅已完成订单可申请；审核中禁止重复申请
 function applyAfterSale(orderNo, params, now) {
   const p = params || {};
   const ts = nowMs(now);
@@ -559,10 +566,8 @@ function applyAfterSale(orderNo, params, now) {
   });
   if (idx < 0) throw new Error('订单不存在');
   const order = list[idx];
-  if (
-    [ORDER_STATUS.PENDING_PAY, ORDER_STATUS.CANCELLED, ORDER_STATUS.CLOSED].indexOf(order.status) >= 0
-  ) {
-    throw new Error('当前订单状态不支持申请售后');
+  if (order.status !== ORDER_STATUS.COMPLETED) {
+    throw new Error('订单完成后才能申请售后');
   }
   if (order.afterSale) {
     if (order.afterSale.status === 'pending') throw new Error('售后审核中，请勿重复申请');

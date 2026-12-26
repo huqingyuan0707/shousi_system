@@ -18,20 +18,38 @@ Page({
   },
 
   onLogin() {
-    // 消费登录回跳标记：登录成功后经 navigateBack 返回来源页（结算页等）
     const app = getApp();
+    const redirect = app && app.globalData ? app.globalData.loginRedirect : '';
     if (app && app.globalData) app.globalData.loginRedirect = null;
-    const user = userService.login(this.data.nickname);
-    ui.toast('登录成功', 'success');
-    this._justLoggedIn = true;
-    this.setData({ loggedIn: true, currentNickname: user.nickname });
-    setTimeout(() => {
-      wx.navigateBack({
-        fail: () => {
-          wx.switchTab({ url: '/pages/menu/menu' });
+    Promise.resolve(userService.login(this.data.nickname)).then((user) => {
+      ui.toast('登录成功', 'success');
+      this._justLoggedIn = true;
+      this.setData({ loggedIn: true, currentNickname: user.nickname });
+      setTimeout(() => {
+        if (redirect) {
+          if (redirect.indexOf('/pages/menu/menu') === 0 || redirect.indexOf('/pages/orders/orders') === 0 || redirect.indexOf('/pages/profile/profile') === 0) {
+            wx.switchTab({ url: redirect.split('?')[0] });
+            return;
+          }
+          wx.redirectTo({
+            url: redirect,
+            fail: () => {
+              wx.navigateBack({
+                fail: () => wx.switchTab({ url: '/pages/menu/menu' })
+              });
+            }
+          });
+          return;
         }
-      });
-    }, 500);
+        wx.navigateBack({
+          fail: () => {
+            wx.switchTab({ url: '/pages/menu/menu' });
+          }
+        });
+      }, 500);
+    }).catch((err) => {
+      ui.toast((err && err.message) || '登录失败');
+    });
   },
 
   onLogout() {

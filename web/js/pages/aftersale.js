@@ -1,6 +1,6 @@
 // 售后申请页：选择售后类型、填写原因、查看售后进度（审核中禁止重复申请）
 import { api } from '../api.js';
-import { state } from '../store.js';
+import { state, requireLogin } from '../store.js';
 import { formatMoney } from '../format.js';
 import { appEl, esc, toast, navbar } from '../ui.js';
 
@@ -22,6 +22,7 @@ function progressHtml(order) {
 
 export async function render(route) {
   const orderNo = route.params[0];
+  if (!requireLogin('aftersale/' + encodeURIComponent(orderNo))) return;
   if (page.orderNo !== orderNo) page = { orderNo: orderNo, type: '仅退款', reason: '', submitting: false };
   let order;
   try {
@@ -36,8 +37,8 @@ export async function render(route) {
     appEl.innerHTML = navbar('售后进度', back) + '<main class="page aftersale-page">' + progressHtml(order) + '</main>';
     return;
   }
-  if (!order.paidAt || ['PENDING_PAY', 'CANCELLED', 'CLOSED'].indexOf(order.status) >= 0) {
-    appEl.innerHTML = navbar('申请售后', back) + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="chat"></div><div class="empty-text">当前订单状态不支持申请售后</div><a class="empty-btn" href="' + back + '">返回订单详情</a></div></main>';
+  if (order.status !== 'COMPLETED') {
+    appEl.innerHTML = navbar('申请售后', back) + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="chat"></div><div class="empty-text">订单完成后才能申请售后</div><a class="empty-btn" href="' + back + '">返回订单详情</a></div></main>';
     return;
   }
   const typesHtml = TYPES.map(function (t) {

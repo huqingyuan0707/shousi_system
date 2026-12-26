@@ -1,6 +1,6 @@
 // 优惠券页：可使用 / 已使用 / 已过期 三个状态 Tab、面额、门槛、有效期、适用范围、去使用
 import { api } from '../api.js';
-import { state } from '../store.js';
+import { state, requireLogin } from '../store.js';
 import { formatMoney, formatTime } from '../format.js';
 import { appEl, esc, toast, navbar, emptyState } from '../ui.js';
 
@@ -13,6 +13,7 @@ const TABS = [
 ];
 
 export async function render(route) {
+  if (!requireLogin('coupons')) return;
   const q = route && route.query && route.query.get('tab');
   if (q && TABS.some((t) => t.id === q)) page.tab = q;
   let items = [];

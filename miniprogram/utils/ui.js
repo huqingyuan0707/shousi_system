@@ -31,4 +31,16 @@ function yuan(fen) {
   return '¥' + formatMoney(fen);
 }
 
-module.exports = { toast, confirm, yuan };
+function requireLogin(redirectUrl) {
+  const userService = require('../services/user-service');
+  if (userService.getUser()) return true;
+  const app = typeof getApp === 'function' ? getApp() : null;
+  if (app && app.globalData) app.globalData.loginRedirect = redirectUrl || '';
+  toast('请先登录');
+  if (typeof wx !== 'undefined' && wx.navigateTo) {
+    wx.navigateTo({ url: '/pages/login/login' });
+  }
+  return false;
+}
+
+module.exports = { toast, confirm, yuan, requireLogin };

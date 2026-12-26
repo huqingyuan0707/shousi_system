@@ -55,15 +55,8 @@ export function showPickupCode(order) {
 }
 
 export function contactMerchant(order) {
-  const store = currentStore();
-  const name = (order && order.storeName) || store.fullName || store.name || '';
-  const phone = (order && order.pickupStore && order.pickupStore.phone) || store.phone || '';
-  showModal({
-    title: '联系商家',
-    content: name + '\n电话：' + phone + '\n营业时间：' + (store.businessHours || ''),
-    confirmText: '我知道了',
-    hideCancel: true,
-  });
+  const no = order && order.orderNo ? '?orderNo=' + encodeURIComponent(order.orderNo) : '';
+  location.hash = '#/contact' + no;
 }
 
 // 优惠券选择弹层：items = state.coupons；不可用券置灰并显示原因；返回 Promise<string|null>（'' 表示不使用，null 表示关闭未选）

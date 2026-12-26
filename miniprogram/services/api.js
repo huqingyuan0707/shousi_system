@@ -2,6 +2,16 @@
 // code='API_UNAVAILABLE' 拒绝，上层服务据此兜底本地实现；服务端业务错误
 // （HTTP 非 2xx 的 detail）以 code='API_BUSINESS' 拒绝并原样抛出文案。
 const { API_CONFIG } = require('../config/rules');
+const storage = require('./storage');
+const TOKEN_KEY = 'shousi:token:v1';
+
+function getToken() {
+  return storage.get(TOKEN_KEY, '') || '';
+}
+
+function setToken(token) {
+  storage.set(TOKEN_KEY, token || '');
+}
 
 function isEnabled() {
   return !!(
@@ -24,10 +34,14 @@ function request(method, path, data) {
       reject(unavailable());
       return;
     }
+    const header = { 'content-type': 'application/json' };
+    const token = getToken();
+    if (token) header.Authorization = 'Bearer ' + token;
     wx.request({
       url: String(API_CONFIG.baseUrl).replace(/\/+$/, '') + path,
       method: method,
       data: data,
+      header: header,
       timeout: API_CONFIG.timeoutMs || 8000,
       success: function (res) {
         const body = res && res.data;
@@ -64,4 +78,4 @@ function del(path) {
   return request('DELETE', path);
 }
 
-module.exports = { isEnabled, unavailable, request, get, post, put, del };
+module.exports = { isEnabled, unavailable, request, get, post, put, del, getToken, setToken };

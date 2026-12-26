@@ -68,10 +68,7 @@ def test_stock_insufficient_and_deduct_restore(client):
 
 def test_stock_restored_on_timeout_close(client, db):
     order = _create(client, [{"dishId": "ramune", "qty": 3}])
-    with db.transaction() as data:
-        for o in data["orders"]:
-            if o["orderNo"] == order["orderNo"]:
-                o["payDeadline"] = 1
+    db.expire(order["orderNo"], 1)
     assert client.get(f"/api/orders/{order['orderNo']}").json()["status"] == "CLOSED"
     menu = client.get("/api/menu").json()
     assert next(d for d in menu["dishes"] if d["id"] == "ramune")["stockRemaining"] == 6
@@ -183,9 +180,14 @@ def test_after_sale_rules(client):
     no = order["orderNo"]
     res = client.post(f"/api/orders/{no}/after-sale", json={"reason": "x"})
     assert res.status_code == 400
-    assert res.json()["detail"] == "当前订单状态不支持申请售后"
+    assert res.json()["detail"] == "订单完成后才能申请售后"
 
     client.post(f"/api/orders/{no}/pay")
+    res = client.post(f"/api/orders/{no}/after-sale", json={"reason": "少送一份"})
+    assert res.status_code == 400
+    assert res.json()["detail"] == "订单完成后才能申请售后"
+
+    _to_completed(client, no)
     res = client.post(f"/api/orders/{no}/after-sale", json={"reason": "  "})
     assert res.status_code == 400
     assert res.json()["detail"] == "请填写售后原因"

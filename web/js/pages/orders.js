@@ -1,10 +1,10 @@
 // 订单列表页：状态 Tab（全部/待付款/待取餐/配送中/已完成/已取消）与按状态展示的操作按钮
 import { api } from '../api.js';
-import { state, dishById } from '../store.js';
+import { state, dishById, requireLogin } from '../store.js';
 import { formatMoney, formatTime } from '../format.js';
 import { ORDER_FILTERS } from '../constants.js';
 import { appEl, esc, toast, showModal, navbar, tabbar, dishImg, hydrateIcons } from '../ui.js';
-import { reorder, showPickupCode, contactMerchant } from './shared.js';
+import { reorder, showPickupCode } from './shared.js';
 
 function orderButtons(order) {
   const s = order.status;
@@ -25,12 +25,12 @@ function orderButtons(order) {
   } else if (s === 'MAKING' || s === 'PAID') {
     if (isPickup) add('order-pickup-code', '查看取餐码', true);
     else add('order-open', '查看订单', true);
-    add('order-contact', '联系商家', false);
+    add('order-cancel', '取消订单', false);
   } else if (s === 'WAITING_PICKUP') {
     add('order-pickup-code', '查看取餐码', true);
-    add('order-contact', '联系商家', false);
+    add('order-cancel', '取消订单', false);
   } else if (s === 'DELIVERING') {
-    add('order-open', '查看配送状态', true);
+    add('order-track', '查看配送状态', true);
     add('order-contact', '联系商家', false);
   } else if (s === 'COMPLETED') {
     add('order-reorder', '再次下单', true);
@@ -82,6 +82,7 @@ let ordersObserver = null;
 let appendNextChunk = null;
 
 export async function render(route) {
+  if (!requireLogin('orders')) return;
   const queryFilter = route && route.query && route.query.get('filter');
   const filter = ORDER_FILTERS.some((f) => f.id === queryFilter) ? queryFilter : state.filter || 'all';
   state.filter = filter;
@@ -202,8 +203,11 @@ export const actions = {
     showPickupCode(order);
   },
   'order-contact': function (el) {
-    const order = state.orders.find((o) => o.orderNo === el.dataset.no);
-    contactMerchant(order);
+    const no = el.dataset.no ? '?orderNo=' + encodeURIComponent(el.dataset.no) : '';
+    location.hash = '#/contact' + no;
+  },
+  'order-track': function (el) {
+    if (el.dataset.no) location.hash = '#/track/' + encodeURIComponent(el.dataset.no);
   },
   'order-reorder': function (el) {
     const order = state.orders.find((o) => o.orderNo === el.dataset.no);

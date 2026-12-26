@@ -41,7 +41,7 @@ Page({
   },
 
   refresh() {
-    const cart = cartService.loadCart();
+    const cart = cartService.persistInvalidUnchecked();
     const store = storeService.getCurrentStore();
     const deliveryType = storeService.getDeliveryType();
     const deliverySupported = deliveryType !== 'delivery' || !!store.supportsDelivery;

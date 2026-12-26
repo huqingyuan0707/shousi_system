@@ -1,21 +1,19 @@
-"""收货地址服务：增删改查、默认地址维护与地址校验。
-
-与 miniprogram/services/address-service.js 保持一致。
-"""
+"""收货地址服务：按用户隔离的增删改查、默认地址维护与地址校验。"""
 from __future__ import annotations
 
-import copy
 import random
 import re
 import time
 
+from sqlalchemy.orm import Session
+
 from ..errors import AppError
+from ..models import Address
 
 PHONE_RE = re.compile(r"^1[3-9]\d{9}$")
 
 
 def normalize_address(addr) -> dict:
-    """地址字段校验与规整（下单与地址管理共用同一套规则）。"""
     a = addr if isinstance(addr, dict) else {}
     name = str(a.get("name") or "").strip()
     phone = str(a.get("phone") or "").strip()
@@ -29,60 +27,57 @@ def normalize_address(addr) -> dict:
     return {"name": name, "phone": phone, "detail": detail}
 
 
-def list_addresses(db) -> list:
-    with db.transaction() as data:
-        return copy.deepcopy(data["addresses"])
+def _to_dict(row: Address) -> dict:
+    return {
+        "id": row.id,
+        "name": row.name,
+        "phone": row.phone,
+        "detail": row.detail,
+        "isDefault": bool(row.is_default),
+    }
 
 
-def get_address(db, addr_id):
-    return next((a for a in list_addresses(db) if a.get("id") == addr_id), None)
+def list_addresses(db: Session, user_id: str) -> list:
+    rows = db.query(Address).filter(Address.user_id == user_id).all()
+    return [_to_dict(r) for r in rows]
 
 
-def get_default_address(db):
-    items = list_addresses(db)
-    return next((a for a in items if a.get("isDefault")), items[0] if items else None)
-
-
-def save_address(db, input_data: dict) -> dict:
-    """新增或更新地址。
-
-    - isDefault 为 true 时其余地址取消默认；首条地址自动设为默认
-    - input_data 带 id 视为更新，否则新增
-    """
+def save_address(db: Session, user_id: str, input_data: dict) -> dict:
     data = normalize_address(input_data)
-    with db.transaction() as store:
-        items = store["addresses"]
-        addr_id = input_data.get("id") or None
-        is_default = bool(input_data.get("isDefault")) or len(items) == 0
-        next_id = addr_id
+    items = db.query(Address).filter(Address.user_id == user_id).all()
+    addr_id = input_data.get("id") or None
+    is_default = bool(input_data.get("isDefault")) or len(items) == 0
 
-        if addr_id:
-            exists = any(a.get("id") == addr_id for a in items)
-            if not exists:
-                raise AppError("地址不存在", 404)
-            nxt = [
-                dict(a, **data, isDefault=is_default) if a.get("id") == addr_id else a for a in items
-            ]
-        else:
-            next_id = "addr" + str(int(time.time() * 1000)) + str(random.randint(0, 999))
-            nxt = items + [dict({"id": next_id}, **data, isDefault=is_default)]
+    if addr_id:
+        row = next((a for a in items if a.id == addr_id), None)
+        if not row:
+            raise AppError("地址不存在", 404)
+        row.name = data["name"]
+        row.phone = data["phone"]
+        row.detail = data["detail"]
+        row.is_default = is_default
+    else:
+        addr_id = "addr" + str(int(time.time() * 1000)) + str(random.randint(0, 999))
+        row = Address(id=addr_id, user_id=user_id, is_default=is_default, **data)
+        db.add(row)
+        items.append(row)
 
-        if is_default:
-            nxt = [a if a.get("id") == next_id else dict(a, isDefault=False) for a in nxt]
+    if is_default:
+        for a in items:
+            a.is_default = a.id == addr_id
+    db.flush()
+    return _to_dict(row)
 
-        store["addresses"] = nxt
-        return copy.deepcopy(next((a for a in nxt if a.get("id") == next_id), None))
 
-
-def remove_address(db, addr_id: str) -> list:
-    """删除地址；删除的是默认地址时，把剩余第一条补为默认。地址不存在时幂等返回原列表。"""
-    with db.transaction() as store:
-        items = store["addresses"]
-        target = next((a for a in items if a.get("id") == addr_id), None)
-        if not target:
-            return copy.deepcopy(items)
-        nxt = [a for a in items if a.get("id") != addr_id]
-        if target.get("isDefault") and nxt:
-            nxt = [dict(a, isDefault=True) if idx == 0 else a for idx, a in enumerate(nxt)]
-        store["addresses"] = nxt
-        return copy.deepcopy(nxt)
+def remove_address(db: Session, user_id: str, addr_id: str) -> list:
+    items = db.query(Address).filter(Address.user_id == user_id).all()
+    target = next((a for a in items if a.id == addr_id), None)
+    if not target:
+        return [_to_dict(a) for a in items]
+    db.delete(target)
+    db.flush()
+    remaining = db.query(Address).filter(Address.user_id == user_id).all()
+    if target.is_default and remaining:
+        remaining[0].is_default = True
+    db.flush()
+    return [_to_dict(a) for a in remaining]

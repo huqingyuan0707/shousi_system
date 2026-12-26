@@ -1,0 +1,13 @@
+.contact-page {
+  padding-bottom: 40rpx;
+}
+
+.store-name {
+  font-size: 32rpx;
+  font-weight: 700;
+  margin-bottom: 8rpx;
+}
+
+.store-line {
+  padding: 4rpx 0;
+}

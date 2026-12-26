@@ -31,7 +31,7 @@ function statusDesc(order) {
     if (order.refundStatus === 'refunded') t += '（已原路退款）';
     return t;
   }
-  if (s === 'CLOSED') return '超过支付时限，订单已自动关闭';
+  if (s === 'CLOSED') return '超过支付时限，订单已取消';
   return '';
 }
 
@@ -67,6 +67,7 @@ Page({
   onLoad(options) {
     const o = options || {};
     this._orderNo = o.orderNo || '';
+    if (!ui.requireLogin('/pages/order-detail/order-detail?orderNo=' + this._orderNo)) return;
     this._highlightCode = o.showCode === '1';
     this._highlightDelivery = o.track === '1';
     this.setData({ orderNo: this._orderNo });
@@ -168,34 +169,23 @@ Page({
     if (s === 'PENDING_PAY') {
       buttons.push({ id: 'pay', text: '去支付', primary: true });
       buttons.push({ id: 'cancel', text: '取消订单', primary: false });
-    } else if (s === 'PENDING_ACCEPT') {
+    } else if (s === 'PENDING_ACCEPT' || s === 'MAKING' || s === 'WAITING_PICKUP' || s === 'PAID') {
       buttons.push({ id: 'cancel', text: '取消订单', primary: false });
+    } else if (s === 'DELIVERING') {
+      buttons.push({ id: 'track', text: '查看配送状态', primary: true });
     }
     if (s === 'COMPLETED') {
       if (!order.reviewed) buttons.push({ id: 'review', text: '去评价', primary: true });
       buttons.push({ id: 'reorder', text: '再次下单', primary: order.reviewed });
       if (!order.afterSale) buttons.push({ id: 'aftersale', text: '申请售后', primary: false });
     }
-    if (['PENDING_ACCEPT', 'MAKING', 'WAITING_PICKUP', 'DELIVERING', 'PAID'].indexOf(s) >= 0 && !order.afterSale) {
-      buttons.push({ id: 'aftersale', text: '申请售后', primary: false });
-    }
     if (s === 'CANCELLED' || s === 'CLOSED') {
       buttons.push({ id: 'reorder', text: '再次下单', primary: true });
     }
     buttons.push({ id: 'contact', text: '联系商家', primary: false });
 
-    // 演示按钮：模拟商家/骑手侧操作（真实业务由商家端触发）
+    // 履约流转改由商家后台触发，用户端不再展示演示按钮
     const demoButtons = [];
-    if (s === 'PENDING_ACCEPT') {
-      demoButtons.push({ id: 'accept', text: '模拟商家接单' });
-      demoButtons.push({ id: 'reject', text: '模拟商家拒单' });
-    } else if (s === 'MAKING' || s === 'PAID') {
-      demoButtons.push({ id: isPickup ? 'ready' : 'rider', text: isPickup ? '模拟出餐完成' : '模拟骑手取餐' });
-    } else if (s === 'WAITING_PICKUP') {
-      demoButtons.push({ id: 'picked', text: '我已取餐' });
-    } else if (s === 'DELIVERING') {
-      demoButtons.push({ id: 'received', text: '确认收货' });
-    }
 
     let reviewView = null;
     if (order.reviewed && order.review) {
@@ -265,6 +255,7 @@ Page({
       }
       wx.navigateTo({ url: '/pages/aftersale/aftersale?orderNo=' + order.orderNo });
     } else if (act === 'contact') this.doContact();
+    else if (act === 'track') wx.navigateTo({ url: '/pages/track/track?orderNo=' + order.orderNo });
   },
 
   doPay() {
@@ -300,13 +291,8 @@ Page({
 
   doContact() {
     const order = this._order;
-    const store = STORES.find((s) => s.id === (order && order.storeId)) || STORES[0];
-    wx.makePhoneCall({
-      phoneNumber: store.phone,
-      fail: () => {
-        wx.showModal({ title: '联系商家', content: store.fullName + ' 电话：' + store.phone, showCancel: false });
-      }
-    });
+    const no = order && order.orderNo ? '?orderNo=' + order.orderNo : '';
+    wx.navigateTo({ url: '/pages/contact/contact' + no });
   },
 
   doReorder() {

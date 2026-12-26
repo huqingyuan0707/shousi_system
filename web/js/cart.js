@@ -194,6 +194,35 @@ export function checkedItems(cart) {
   });
 }
 
+export function itemInvalidText(item, dish) {
+  if (!dish || dish.onSale === false) return '商品已下架';
+  if (dish.soldOut || (dish.stockRemaining != null && dish.stockRemaining <= 0)) return '商品已售罄';
+  if (dish.stockRemaining != null && item.qty > dish.stockRemaining) return '库存不足，仅剩 ' + dish.stockRemaining + ' 份';
+  return '';
+}
+
+export function persistInvalidUnchecked(dishById) {
+  const cart = loadCart();
+  let changed = false;
+  const next = cart.map(function (it) {
+    const dish = dishById ? dishById(it.dishId) : null;
+    if (itemInvalidText(it, dish) && it.checked !== false) {
+      changed = true;
+      return Object.assign({}, it, { checked: false });
+    }
+    return it;
+  });
+  if (changed) saveCart(next);
+  return next;
+}
+
+export function settleableItems(cart, dishById) {
+  return checkedItems(cart || loadCart()).filter(function (it) {
+    const dish = dishById ? dishById(it.dishId) : null;
+    return !itemInvalidText(it, dish);
+  });
+}
+
 // ---------- 优惠券 ----------
 export function couponApplicableAmount(cart, coupon, dishes) {
   const items = Array.isArray(cart) ? cart : [];

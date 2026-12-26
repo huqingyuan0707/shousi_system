@@ -5,7 +5,7 @@ import * as cartLib from '../cart.js';
 import { formatMoney, formatPriceShort } from '../format.js';
 import { appEl, esc, toast, dishImg, stars, animateAdd } from '../ui.js';
 import { icon } from '../icons.js';
-import { addDishToCart } from './menu.js';
+import { addDishToCart, ensureDeliveryReady } from './menu.js';
 
 let page = { dishId: '', selections: {}, qty: 1 };
 
@@ -166,6 +166,9 @@ export function render(route) {
     '</div>' +
     (tagsHtml ? '<div class="detail-tags">' + tagsHtml + '</div>' : '') +
     '</div>' +
+    (dish.ingredients
+      ? '<div class="section"><div class="section-title">食材介绍</div><div class="detail-desc">' + esc(dish.ingredients) + '</div></div>'
+      : '') +
     '<div class="section"><div class="section-title">规格与备注</div>' +
     groupsHtml +
     '<div class="popup-qty"><div class="qty-label">数量</div>' +
@@ -219,7 +222,8 @@ export const actions = {
     page.qty = next;
     render({ params: [page.dishId] });
   },
-  'dish-add-cart': function () {
+  'dish-add-cart': async function () {
+    if (!(await ensureDeliveryReady())) return;
     const dish = dishById(page.dishId);
     if (!dish || !beforeAdd(dish)) return;
     if (addDishToCart(dish, collectSelections(dish), page.qty)) {
@@ -228,7 +232,8 @@ export const actions = {
       animateAdd(document.querySelector('[data-action="dish-add-cart"]'));
     }
   },
-  'dish-buy-now': function () {
+  'dish-buy-now': async function () {
+    if (!(await ensureDeliveryReady())) return;
     const dish = dishById(page.dishId);
     if (!dish || !beforeAdd(dish)) return;
     if (addDishToCart(dish, collectSelections(dish), page.qty, true)) {

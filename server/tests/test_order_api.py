@@ -232,13 +232,10 @@ def test_pay_cancelled_or_closed_order(client, db):
     assert res.json()["detail"] == "订单已取消，无法支付"
 
     timed = _create(client, [{"dishId": "foie", "qty": 1}])
-    with db.transaction() as data:
-        for o in data["orders"]:
-            if o["orderNo"] == timed["orderNo"]:
-                o["payDeadline"] = 1
+    db.expire(timed["orderNo"], 1)
     res = client.post(f"/api/orders/{timed['orderNo']}/pay")
     assert res.status_code == 400
-    assert res.json()["detail"] == "订单已超时关闭，请重新下单"
+    assert res.json()["detail"] == "订单已取消，请重新下单"
 
 
 def test_cancel_rules(client):
@@ -265,30 +262,47 @@ def test_cancel_rules(client):
     assert refunded["refundStatus"] == "refunded"
     assert refunded["refundedAt"]
 
-    # 商家已接单（制作中）：不可取消
+    # 制作中 / 待取餐：用户仍可取消，已支付订单模拟原路退款
     making_order = _create(client, [{"dishId": "foie", "qty": 1}])
     no = making_order["orderNo"]
     client.post(f"/api/orders/{no}/pay")
     client.post(f"/api/orders/{no}/transition", json={"toStatus": "MAKING"})
-    res = client.post(f"/api/orders/{no}/cancel")
+    cancelled_making = client.post(f"/api/orders/{no}/cancel").json()
+    assert cancelled_making["status"] == "CANCELLED"
+    assert cancelled_making["refundStatus"] == "refunded"
+
+    pickup = client.post(
+        "/api/orders",
+        json={"cart": [{"dishId": "miso", "qty": 1}], "deliveryType": "pickup", "pickupTime": "12:00"},
+    ).json()
+    client.post(f"/api/orders/{pickup['orderNo']}/pay")
+    client.post(f"/api/orders/{pickup['orderNo']}/transition", json={"toStatus": "MAKING"})
+    client.post(f"/api/orders/{pickup['orderNo']}/transition", json={"toStatus": "WAITING_PICKUP"})
+    cancelled_waiting = client.post(f"/api/orders/{pickup['orderNo']}/cancel").json()
+    assert cancelled_waiting["status"] == "CANCELLED"
+    assert cancelled_waiting["refundStatus"] == "refunded"
+
+    # 配送中：用户不可取消
+    delivering = _create(client, [{"dishId": "foie", "qty": 1}])
+    client.post(f"/api/orders/{delivering['orderNo']}/pay")
+    client.post(f"/api/orders/{delivering['orderNo']}/transition", json={"toStatus": "MAKING"})
+    client.post(f"/api/orders/{delivering['orderNo']}/transition", json={"toStatus": "DELIVERING"})
+    res = client.post(f"/api/orders/{delivering['orderNo']}/cancel")
     assert res.status_code == 400
-    assert res.json()["detail"] == "商家已接单，无法取消，请联系商家"
+    assert res.json()["detail"] == "当前订单状态无法取消，请联系商家"
 
 
 def test_expired_order_closed_on_read(client, db):
     order = _create(client, [{"dishId": "foie", "qty": 1}])
-    with db.transaction() as data:
-        for o in data["orders"]:
-            if o["orderNo"] == order["orderNo"]:
-                o["payDeadline"] = 1700000000000
+    db.expire(order["orderNo"], 1700000000000)
     res = client.get(f"/api/orders/{order['orderNo']}")
     assert res.json()["status"] == "CLOSED"
-    assert res.json()["statusText"] == "超时关闭"
+    assert res.json()["statusText"] == "已取消"
     assert res.json()["closedAt"]
 
     res = client.post(f"/api/orders/{order['orderNo']}/cancel")
     assert res.status_code == 400
-    assert res.json()["detail"] == "订单已超时关闭"
+    assert res.json()["detail"] == "订单已取消"
 
     listed = client.get("/api/orders", params={"status": "closed"}).json()["orders"]
     assert any(o["orderNo"] == order["orderNo"] for o in listed)

@@ -11,6 +11,7 @@ Page({
   },
 
   onShow() {
+    if (!ui.requireLogin('/pages/favorites/favorites')) return;
     this.refresh();
     menuService.refreshMenu().then((ok) => {
       if (ok) this.refresh();
@@ -51,6 +52,16 @@ Page({
   },
 
   onAdd(e) {
+    const storeService = require('../../services/store-service');
+    if (storeService.getDeliveryType() === 'delivery') {
+      const store = storeService.getCurrentStore();
+      const addressService = require('../../services/address-service');
+      if (store && store.supportsDelivery && !addressService.listAddresses().length) {
+        ui.toast('请先选择收货地址');
+        wx.navigateTo({ url: '/pages/address/address?select=1&from=menu' });
+        return;
+      }
+    }
     const id = e.currentTarget.dataset.id;
     const dish = menuService.getDish(id);
     if (!dish) return;

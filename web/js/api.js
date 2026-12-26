@@ -1,6 +1,27 @@
 // 后端接口封装：统一处理 JSON、错误消息（后端返回 {"detail": "中文提示"}）
+const TOKEN_KEY = 'shousi:web:token';
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch (e) {
+    // 忽略存储异常
+  }
+}
+
 async function request(path, options = {}) {
   const init = { method: options.method || 'GET', headers: {} };
+  const token = getToken();
+  if (token) init.headers.Authorization = 'Bearer ' + token;
   if (options.body !== undefined) {
     init.headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(options.body);
@@ -29,8 +50,9 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  login: (nickname) => request('/auth/login', { method: 'POST', body: { nickname: nickname || '食客' } }),
   getMeta: () => request('/meta'),
-  getMenu: () => request('/menu'),
+  getMenu: (storeId) => request('/menu' + (storeId ? '?storeId=' + encodeURIComponent(storeId) : '')),
 
   listCoupons: (status) => request('/coupons' + (status ? '?status=' + encodeURIComponent(status) : '')),
 

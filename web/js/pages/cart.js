@@ -6,14 +6,11 @@ import { appEl, esc, toast, showModal, navbar, dishImg } from '../ui.js';
 import { chooseCouponSheet } from './shared.js';
 
 function itemStatus(item, dish) {
-  if (!dish || dish.onSale === false) return '商品已下架';
-  if (dish.soldOut) return '已售罄';
-  if (dish.stockRemaining != null && item.qty > dish.stockRemaining) return '库存不足，仅剩 ' + dish.stockRemaining + ' 份';
-  return '';
+  return cartLib.itemInvalidText(item, dish);
 }
 
 function computeView() {
-  const cart = cartLib.loadCart();
+  const cart = cartLib.persistInvalidUnchecked(dishById);
   const rows = cart.map(function (item) {
     const dish = dishById(item.dishId);
     const invalid = itemStatus(item, dish);

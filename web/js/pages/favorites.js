@@ -1,11 +1,12 @@
 // 收藏商品页：收藏列表、取消收藏、加入购物车、空状态
 import { api } from '../api.js';
-import { state } from '../store.js';
+import { state, requireLogin } from '../store.js';
 import { formatMoney, formatPriceShort } from '../format.js';
 import { appEl, esc, toast, navbar, dishImg, stars, emptyState, animateAdd } from '../ui.js';
-import { addDishToCart } from './menu.js';
+import { addDishToCart, ensureDeliveryReady } from './menu.js';
 
 export async function render() {
+  if (!requireLogin('favorites')) return;
   let dishes = [];
   try {
     const data = await api.listFavorites();
@@ -60,7 +61,8 @@ export const actions = {
       toast((err && err.message) || '操作失败');
     }
   },
-  'fav-add': function (el) {
+  'fav-add': async function (el) {
+    if (!(await ensureDeliveryReady())) return;
     const dish = state.dishes.find((d) => d.id === el.dataset.id);
     if (!dish) return;
     if (dish.needsSpecSelection) {

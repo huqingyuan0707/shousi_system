@@ -63,10 +63,7 @@ def test_coupon_released_on_cancel_and_timeout(client, db):
         [{"dishId": "otoro", "selections": [{"groupId": "portion", "optionId": "p2"}], "qty": 2}],
         couponId="c128",
     )
-    with db.transaction() as data:
-        for o in data["orders"]:
-            if o["orderNo"] == second["orderNo"]:
-                o["payDeadline"] = 1
+    db.expire(second["orderNo"], 1)
     assert client.get(f"/api/orders/{second['orderNo']}").json()["status"] == "CLOSED"
     assert client.get("/api/coupons").json()["counts"] == {"available": 2, "used": 0, "expired": 1}
 

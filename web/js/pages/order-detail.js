@@ -1,10 +1,10 @@
 // 订单详情页：状态进度、取餐码/配送进度、取餐或配送信息、商品明细、费用、订单信息、售后入口与演示用商家操作
 import { api } from '../api.js';
-import { state, dishById, payChannelName } from '../store.js';
+import { state, dishById, payChannelName, requireLogin } from '../store.js';
 import { formatMoney, formatTime } from '../format.js';
 import { PROGRESS_STEPS, progressIndex } from '../constants.js';
 import { appEl, esc, toast, showModal, navbar, dishImg, stars } from '../ui.js';
-import { reorder, showPickupCode, contactMerchant } from './shared.js';
+import { reorder, showPickupCode } from './shared.js';
 
 let busy = false;
 
@@ -25,7 +25,7 @@ function statusDesc(order) {
     case 'CANCELLED':
       return (order.cancelledBy === 'merchant' ? '商家拒单：' : '取消原因：') + (order.cancelReason || '用户取消') + (order.refundStatus === 'refunded' ? ' · 已原路退款' : '');
     case 'CLOSED':
-      return '支付超时，订单已自动关闭';
+      return '超过支付时限，订单已取消';
     default:
       return '';
   }
@@ -216,11 +216,14 @@ function actionsHtml(order) {
     btn('detail-contact', '联系商家');
   } else if (s === 'MAKING' || s === 'PAID') {
     if (isPickup) btn('detail-pickup-code', '查看取餐码', true);
+    btn('detail-cancel', '取消订单');
     btn('detail-contact', '联系商家');
   } else if (s === 'WAITING_PICKUP') {
     btn('detail-pickup-code', '查看取餐码', true);
+    btn('detail-cancel', '取消订单');
     btn('detail-contact', '联系商家');
   } else if (s === 'DELIVERING') {
+    btn('detail-track', '查看配送状态', true);
     btn('detail-contact', '联系商家');
   } else if (s === 'COMPLETED') {
     btn('detail-reorder', '再次下单', !!order.reviewed);
@@ -232,33 +235,9 @@ function actionsHtml(order) {
   return list.length ? '<div class="detail-actions">' + list.join('') + '</div>' : '';
 }
 
-// 演示用：模拟商家端 / 骑手端操作，用于在无商家后台的情况下走完整个状态流转
-function demoHtml(order) {
-  const s = order.status;
-  const no = esc(order.orderNo);
-  let inner = '';
-  if (s === 'PENDING_ACCEPT') {
-    inner =
-      '<button class="demo-btn" data-action="detail-demo" data-no="' + no + '" data-to="MAKING">模拟商家接单</button>' +
-      '<button class="demo-btn danger" data-action="detail-reject" data-no="' + no + '">模拟商家拒单</button>';
-  } else if (s === 'MAKING') {
-    const to = order.deliveryType === 'pickup' ? 'WAITING_PICKUP' : 'DELIVERING';
-    const label = order.deliveryType === 'pickup' ? '模拟出餐完成（待取餐）' : '模拟骑手取餐（配送中）';
-    inner = '<button class="demo-btn" data-action="detail-demo" data-no="' + no + '" data-to="' + to + '">' + label + '</button>';
-  } else if (s === 'WAITING_PICKUP') {
-    inner = '<button class="demo-btn" data-action="detail-demo" data-no="' + no + '" data-to="COMPLETED">模拟到店取餐完成</button>';
-  } else if (s === 'DELIVERING') {
-    inner = '<button class="demo-btn" data-action="detail-demo" data-no="' + no + '" data-to="COMPLETED">模拟送达并完成</button>';
-  }
-  if (!inner) return '';
-  return (
-    '<div class="demo-box"><div class="demo-title">演示操作（模拟商家 / 骑手端）</div><div class="demo-actions">' + inner + '</div>' +
-    '<div class="demo-tip">接入真实商家后台后，这些操作由商家端 / 骑手端触发，无需在此展示。</div></div>'
-  );
-}
-
 export async function render(route) {
   const orderNo = route.params[0];
+  if (!requireLogin('order/' + encodeURIComponent(orderNo))) return;
   let order;
   try {
     order = await api.getOrder(orderNo);
@@ -288,7 +267,6 @@ export async function render(route) {
     afterSaleHtml(order) +
     metaHtml(order) +
     actionsHtml(order) +
-    demoHtml(order) +
     '<div class="cart-bottom-space"></div>' +
     '</main>';
 }
@@ -347,7 +325,11 @@ export const actions = {
     showPickupCode(state.order);
   },
   'detail-contact': function () {
-    contactMerchant(state.order);
+    const no = state.orderNo ? '?orderNo=' + encodeURIComponent(state.orderNo) : '';
+    location.hash = '#/contact' + no;
+  },
+  'detail-track': function () {
+    if (state.orderNo) location.hash = '#/track/' + encodeURIComponent(state.orderNo);
   },
   'detail-reorder': function () {
     const result = reorder(state.order);
@@ -362,21 +344,5 @@ export const actions = {
       return;
     }
     location.hash = '#/aftersale/' + encodeURIComponent(state.orderNo);
-  },
-  'detail-demo': function (el) {
-    return runAction(async function () {
-      await api.transitionOrder(el.dataset.no, el.dataset.to);
-      toast('操作成功');
-      await refresh();
-    });
-  },
-  'detail-reject': function (el) {
-    const reason = window.prompt('请输入拒单原因（必填，50 字以内）', '食材售罄');
-    if (reason === null) return;
-    return runAction(async function () {
-      await api.rejectOrder(el.dataset.no, reason);
-      toast('已拒单并退款');
-      await refresh();
-    });
   },
 };

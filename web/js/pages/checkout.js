@@ -6,12 +6,26 @@ import { formatMoney, genTimeSlots, isOpenNow } from '../format.js';
 import { appEl, esc, toast, navbar, dishImg } from '../ui.js';
 import { chooseCouponSheet } from './shared.js';
 
-function validCheckedItems() {
-  return cartLib.checkedItems(cartLib.loadCart()).filter(function (it) {
+function checkedCheckoutItems() {
+  return cartLib.checkedItems(cartLib.loadCart()).map(function (it) {
     const d = dishById(it.dishId);
-    if (!d || d.onSale === false || d.soldOut) return false;
-    if (d.stockRemaining != null && it.qty > d.stockRemaining) return false;
-    return true;
+    return { item: it, invalid: cartLib.itemInvalidText(it, d) };
+  });
+}
+
+function validCheckedItems() {
+  return checkedCheckoutItems()
+    .filter(function (row) {
+      return !row.invalid;
+    })
+    .map(function (row) {
+      return row.item;
+    });
+}
+
+function invalidCheckedItems() {
+  return checkedCheckoutItems().filter(function (row) {
+    return !!row.invalid;
   });
 }
 
@@ -52,8 +66,9 @@ export async function render() {
   if (!store.supportsDelivery && state.deliveryType === 'delivery') {
     state.deliveryType = 'pickup';
   }
+  const checkoutRows = checkedCheckoutItems();
   const items = validCheckedItems();
-  if (!items.length) {
+  if (!checkoutRows.length) {
     appEl.innerHTML =
       navbar('确认订单', '#/cart') +
       '<main class="page"><div class="empty"><div class="empty-icon" data-icon="cart"></div><div class="empty-text">还没有选择要结算的商品</div>' +
@@ -70,8 +85,8 @@ export async function render() {
   const timeSlots = genTimeSlots(store, state.deliveryType);
   if (isDelivery) {
     if (timeSlots.indexOf(state.deliveryTime) < 0) state.deliveryTime = timeSlots[0];
-  } else if (timeSlots.indexOf(state.pickupTime) < 0) {
-    state.pickupTime = timeSlots[0];
+  } else if (state.pickupTime && timeSlots.indexOf(state.pickupTime) < 0) {
+    state.pickupTime = '';
   }
   const currentTime = isDelivery ? state.deliveryTime : state.pickupTime;
 
@@ -107,14 +122,16 @@ export async function render() {
     })
     .join('');
 
-  const itemsHtml = items
-    .map(function (it) {
+  const itemsHtml = checkoutRows
+    .map(function (row) {
+      const it = row.item;
       const dish = dishById(it.dishId) || { name: it.name, image: it.image };
       return (
-        '<div class="co-item">' +
+        '<div class="co-item' + (row.invalid ? ' invalid' : '') + '">' +
         dishImg(dish, 'co-img') +
         '<div class="co-info"><div class="co-name">' + esc(it.name) + '</div><div class="co-spec">' + esc(it.specText) + '</div>' +
         (it.qty > 1 ? '<div class="co-spec">数量 ×' + it.qty + '</div>' : '') +
+        (row.invalid ? '<div class="invalid-tag">' + esc(row.invalid) + '</div>' : '') +
         '</div><div class="co-price">¥' + formatMoney(it.unitPrice * it.qty) + '</div></div>'
       );
     })
@@ -200,6 +217,11 @@ async function doPay(order) {
 async function submit() {
   if (state.submitting) return;
   if (!guardLogin()) return;
+  const invalidRows = invalidCheckedItems();
+  if (invalidRows.length) {
+    toast(invalidRows[0].item.name + ' ' + invalidRows[0].invalid + '，请返回购物车调整');
+    return;
+  }
   const items = validCheckedItems();
   if (!items.length) {
     toast('请先选择要结算的商品');

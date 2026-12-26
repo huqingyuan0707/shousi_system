@@ -12,6 +12,40 @@ function loadCart() {
   });
 }
 
+function itemInvalidText(item, dish) {
+  if (!dish || dish.onSale === false) return '商品已下架';
+  if (dish.stockRemaining <= 0) return '商品已售罄';
+  if (item.qty > dish.stockRemaining) return '库存不足，仅剩 ' + dish.stockRemaining + ' 份';
+  return '';
+}
+
+// 失效商品取消勾选并写回；返回最新购物车
+function persistInvalidUnchecked() {
+  const menuService = require('./menu-service');
+  const cart = loadCart();
+  let changed = false;
+  const next = cart.map(function (it) {
+    const dish = menuService.getDish(it.dishId);
+    if (itemInvalidText(it, dish) && it.checked !== false) {
+      changed = true;
+      return Object.assign({}, it, { checked: false });
+    }
+    return it;
+  });
+  if (changed) saveCart(next);
+  return next;
+}
+
+// 结算集合：有效且已勾选
+function settleableItems(cart) {
+  const menuService = require('./menu-service');
+  return (cart || loadCart()).filter(function (it) {
+    if (it.checked === false) return false;
+    const dish = menuService.getDish(it.dishId);
+    return !itemInvalidText(it, dish);
+  });
+}
+
 function saveCart(cart) {
   storage.set(CART_KEY, cart);
   return cart;
@@ -95,6 +129,9 @@ function reorderFromOrder(order) {
 module.exports = {
   loadCart,
   saveCart,
+  itemInvalidText,
+  persistInvalidUnchecked,
+  settleableItems,
   addToCart,
   updateQty,
   setQty,

@@ -2,7 +2,7 @@
 import { state, dishById, categoryName } from '../store.js';
 import { formatPriceShort } from '../format.js';
 import { appEl, esc, toast, navbar, dishImg, stars, emptyState, animateAdd } from '../ui.js';
-import { addDishToCart } from './menu.js';
+import { addDishToCart, ensureDeliveryReady } from './menu.js';
 
 let keyword = '';
 
@@ -144,7 +144,8 @@ export const actions = {
     keyword = '';
     render();
   },
-  'search-add': function (el) {
+  'search-add': async function (el) {
+    if (!(await ensureDeliveryReady())) return;
     const dish = dishById(el.dataset.id);
     if (!dish) return;
     if (dish.needsSpecSelection) {

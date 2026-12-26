@@ -2,7 +2,6 @@
 import { api } from '../api.js';
 import { state } from '../store.js';
 import { appEl, esc, toast, showModal, navbar, tabbar } from '../ui.js';
-import { contactMerchant } from './shared.js';
 
 export async function render() {
   let profile;
@@ -54,7 +53,7 @@ export async function render() {
     .join('');
 
   const serviceCells = [
-    { icon: 'chat', name: '联系商家', action: 'profile-contact' },
+    { icon: 'chat', name: '联系商家', href: '#/contact' },
     { icon: 'help', name: '帮助与客服', href: '#/help' },
     { icon: 'settings', name: '设置', href: '#/settings' },
   ]
@@ -98,8 +97,5 @@ export const actions = {
       confirmText: '我知道了',
       hideCancel: true,
     });
-  },
-  'profile-contact': function () {
-    contactMerchant(null);
   },
 };

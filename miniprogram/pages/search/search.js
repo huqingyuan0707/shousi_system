@@ -3,6 +3,18 @@ const cartService = require('../../services/cart-service');
 const storage = require('../../services/storage');
 const { formatMoney } = require('../../utils/format');
 const ui = require('../../utils/ui');
+const storeService = require('../../services/store-service');
+
+function blockIfNeedAddress() {
+  if (storeService.getDeliveryType() !== 'delivery') return false;
+  const store = storeService.getCurrentStore();
+  if (!store || !store.supportsDelivery) return false;
+  const addressService = require('../../services/address-service');
+  if (addressService.listAddresses().length) return false;
+  ui.toast('请先选择收货地址');
+  wx.navigateTo({ url: '/pages/address/address?select=1&from=menu' });
+  return true;
+}
 
 const HISTORY_KEY = 'shousi:searchHistory:v1';
 const HOT_KEYWORDS = ['三文鱼', '金枪鱼', '手卷', '刺身', '鳗鱼', '玉子烧', '甜虾', '抹茶'];
@@ -104,6 +116,7 @@ Page({
   },
 
   onAddCart(e) {
+    if (blockIfNeedAddress()) return;
     const id = e.currentTarget.dataset.id;
     const dish = menuService.getDish(id);
     if (!dish) return;

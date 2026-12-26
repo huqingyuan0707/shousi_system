@@ -1,6 +1,6 @@
 // 评价页：总体星级、口味/包装/服务评分、文字评价、图片上传（压缩后随评价保存）、匿名评价
 import { api } from '../api.js';
-import { state, dishById } from '../store.js';
+import { state, dishById, requireLogin } from '../store.js';
 import { formatMoney } from '../format.js';
 import { appEl, esc, toast, navbar, dishImg } from '../ui.js';
 
@@ -113,6 +113,7 @@ function freshDraft() {
 
 export async function render(route) {
   const orderNo = route.params[0];
+  if (!requireLogin('review/' + encodeURIComponent(orderNo))) return;
   if (page.orderNo !== orderNo) {
     page = { orderNo: orderNo, draft: freshDraft(), submitting: false };
   }

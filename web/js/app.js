@@ -19,6 +19,8 @@ import * as aftersalePage from './pages/aftersale.js';
 import * as helpPage from './pages/help.js';
 import * as settingsPage from './pages/settings.js';
 import * as loginPage from './pages/login.js';
+import * as contactPage from './pages/contact.js';
+import * as trackPage from './pages/track.js';
 
 const routes = [
   { re: /^\/menu$/, page: menuPage },
@@ -39,6 +41,8 @@ const routes = [
   { re: /^\/help$/, page: helpPage },
   { re: /^\/settings$/, page: settingsPage },
   { re: /^\/login$/, page: loginPage },
+  { re: /^\/contact$/, page: contactPage },
+  { re: /^\/track\/([^/]+)$/, page: trackPage },
 ];
 
 let current = null;

@@ -50,6 +50,7 @@ Page({
 
   onShow() {
     this.refreshAll();
+    this.ensureDeliveryAddress();
     // 后端启用时后台刷新菜单缓存，成功后以服务端库存/收藏为准重渲染
     menuService.refreshMenu().then((ok) => {
       if (ok) this.refreshAll();
@@ -101,9 +102,11 @@ Page({
   },
 
   refreshCart() {
+    cartService.persistInvalidUnchecked();
     const cart = cartService.loadCart();
+    const settleCart = cartService.settleableItems(cart);
     const { deliveryType, store } = this.data;
-    const amounts = calcOrderAmounts(cart, deliveryType);
+    const amounts = calcOrderAmounts(settleCart, deliveryType);
     let tip = '';
     let canCheckout = amounts.canCheckout;
     if (amounts.count === 0) tip = '购物车是空的，快选几贯寿司吧';
@@ -153,10 +156,50 @@ Page({
       return;
     }
     storeService.setDeliveryType(type);
-    this.setData({ deliveryType: type }, () => this.refreshAll());
+    this.setData({ deliveryType: type }, () => {
+      this.refreshAll();
+      if (type === 'delivery') this.ensureDeliveryAddress();
+    });
+  },
+
+  needsDeliveryAddress() {
+    if (this.data.deliveryType !== 'delivery') return false;
+    const store = this.data.store || storeService.getCurrentStore();
+    if (!store || !store.supportsDelivery) return false;
+    const addressService = require('../../services/address-service');
+    return !addressService.listAddresses().length;
+  },
+
+  blockIfNeedAddress() {
+    if (!this.needsDeliveryAddress()) return false;
+    ui.toast('请先选择收货地址');
+    wx.navigateTo({ url: '/pages/address/address?select=1&from=menu' });
+    return true;
+  },
+
+  ensureDeliveryAddress() {
+    const deliveryType = storeService.getDeliveryType();
+    const store = storeService.getCurrentStore();
+    if (deliveryType !== 'delivery' || !store.supportsDelivery) return;
+    const addressService = require('../../services/address-service');
+    const goSelect = () => {
+      if (storeService.getDeliveryType() !== 'delivery') return;
+      if (addressService.listAddresses().length) return;
+      if (this._goingAddress) return;
+      this._goingAddress = true;
+      ui.toast('请先选择收货地址');
+      wx.navigateTo({
+        url: '/pages/address/address?select=1&from=menu',
+        complete: () => {
+          this._goingAddress = false;
+        }
+      });
+    };
+    addressService.refreshAddresses().then(goSelect).catch(goSelect);
   },
 
   onSearchTap() {
+    if (this.blockIfNeedAddress()) return;
     wx.navigateTo({ url: '/pages/search/search' });
   },
 
@@ -172,11 +215,13 @@ Page({
   },
 
   onDishTap(e) {
+    if (this.blockIfNeedAddress()) return;
     const id = e.currentTarget.dataset.id;
     wx.navigateTo({ url: '/pages/dish-detail/dish-detail?id=' + id });
   },
 
   onAdd(e) {
+    if (this.blockIfNeedAddress()) return;
     const id = e.currentTarget.dataset.id;
     const dish = menuService.getDish(id);
     if (!dish) return;
@@ -217,10 +262,12 @@ Page({
   },
 
   onCartTap() {
+    if (this.blockIfNeedAddress()) return;
     wx.navigateTo({ url: '/pages/cart/cart' });
   },
 
   onCheckoutTap() {
+    if (this.blockIfNeedAddress()) return;
     if (this.data.cartCount === 0) {
       ui.toast('购物车为空，请先选择商品');
       return;
@@ -228,6 +275,14 @@ Page({
     if (!this.data.canCheckout) {
       ui.toast(this.data.cartTip || '当前无法结算');
       return;
+    }
+    if (this.data.deliveryType === 'delivery') {
+      const addressService = require('../../services/address-service');
+      if (!addressService.listAddresses().length) {
+        ui.toast('请先选择收货地址');
+        wx.navigateTo({ url: '/pages/address/address?select=1&from=menu' });
+        return;
+      }
     }
     wx.navigateTo({ url: '/pages/checkout/checkout' });
   }

@@ -17,7 +17,9 @@
     "pages/aftersale/aftersale",
     "pages/help/help",
     "pages/settings/settings",
-    "pages/login/login"
+    "pages/login/login",
+    "pages/contact/contact",
+    "pages/track/track"
   ],
   "window": {
     "navigationBarBackgroundColor": "#1f1d1b",

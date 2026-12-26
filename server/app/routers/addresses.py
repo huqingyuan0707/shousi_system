@@ -1,53 +1,46 @@
 """收货地址接口。"""
 from __future__ import annotations
 
-from typing import Any
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
-from fastapi import APIRouter, Request
-from pydantic import BaseModel
-
+from ..auth import current_user, get_db_session
+from ..models import User
 from ..services import address_service
 
 router = APIRouter(prefix="/api/addresses", tags=["addresses"])
 
 
 class AddressBody(BaseModel):
-    name: Any = None
-    phone: Any = None
-    detail: Any = None
-    isDefault: Any = False
+    name: str | None = None
+    phone: str | None = None
+    detail: str | None = None
+    isDefault: bool = False
 
 
 @router.get("")
-def list_addresses(request: Request):
-    return {"addresses": address_service.list_addresses(request.app.state.db)}
+def list_addresses(db: Session = Depends(get_db_session), user: User = Depends(current_user)):
+    return {"addresses": address_service.list_addresses(db, user.id)}
 
 
 @router.post("")
-def create_address(request: Request, body: AddressBody):
-    addr = address_service.save_address(
-        request.app.state.db,
-        {"name": body.name, "phone": body.phone, "detail": body.detail, "isDefault": body.isDefault},
+def create_address(body: AddressBody, db: Session = Depends(get_db_session), user: User = Depends(current_user)):
+    return address_service.save_address(
+        db, user.id, {"name": body.name, "phone": body.phone, "detail": body.detail, "isDefault": body.isDefault}
     )
-    return addr
 
 
 @router.put("/{addr_id}")
-def update_address(request: Request, addr_id: str, body: AddressBody):
-    addr = address_service.save_address(
-        request.app.state.db,
-        {
-            "id": addr_id,
-            "name": body.name,
-            "phone": body.phone,
-            "detail": body.detail,
-            "isDefault": body.isDefault,
-        },
+def update_address(addr_id: str, body: AddressBody, db: Session = Depends(get_db_session), user: User = Depends(current_user)):
+    return address_service.save_address(
+        db,
+        user.id,
+        {"id": addr_id, "name": body.name, "phone": body.phone, "detail": body.detail, "isDefault": body.isDefault},
     )
-    return addr
 
 
 @router.delete("/{addr_id}")
-def delete_address(request: Request, addr_id: str):
-    remaining = address_service.remove_address(request.app.state.db, addr_id)
+def delete_address(addr_id: str, db: Session = Depends(get_db_session), user: User = Depends(current_user)):
+    remaining = address_service.remove_address(db, user.id, addr_id)
     return {"addresses": remaining}

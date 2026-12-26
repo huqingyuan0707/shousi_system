@@ -1,28 +1,41 @@
-"""优惠券服务：列表（可使用 / 已使用 / 已过期）、核销与退回、下单校验。"""
+"""优惠券服务：按用户钱包列出、核销与退回；过期以 validUntil 与当前日期比较。"""
 from __future__ import annotations
 
 import copy
 
+from sqlalchemy.orm import Session
+
 from .. import pricing
+from ..clock import today_str
 from ..config import format_yuan_number
 from ..data import COUPONS, get_coupon_by_id
 from ..errors import AppError
+from ..models import CouponWallet
+from ..seed import seed_coupon_wallet
 
 
-def _used_map(data: dict) -> dict:
-    if not isinstance(data.get("coupons"), dict):
-        data["coupons"] = {}
-    return data["coupons"]
+def is_expired(coupon: dict, today: str | None = None) -> bool:
+    day = today or today_str()
+    valid = str(coupon.get("validUntil") or "")
+    if valid and day > valid:
+        return True
+    return coupon.get("status") == "expired" and (not valid or day > valid)
 
 
-def _decorate(coupon: dict, used_map: dict) -> dict:
+def _wallet_map(db: Session, user_id: str) -> dict[str, CouponWallet]:
+    seed_coupon_wallet(db, user_id)
+    rows = db.query(CouponWallet).filter(CouponWallet.user_id == user_id).all()
+    return {r.coupon_id: r for r in rows}
+
+
+def _decorate(coupon: dict, wallet: CouponWallet | None) -> dict:
     item = copy.deepcopy(coupon)
-    if coupon.get("status") == "expired":
+    if is_expired(coupon):
         state = "expired"
-    elif used_map.get(coupon["id"], {}).get("used"):
+    elif wallet and wallet.used:
         state = "used"
-        item["usedAt"] = used_map[coupon["id"]].get("usedAt")
-        item["orderNo"] = used_map[coupon["id"]].get("orderNo")
+        item["usedAt"] = wallet.used_at
+        item["orderNo"] = wallet.order_no
     else:
         state = "available"
     item["state"] = state
@@ -30,38 +43,31 @@ def _decorate(coupon: dict, used_map: dict) -> dict:
     return item
 
 
-def list_coupons(db, status: str | None = None) -> list:
-    """返回优惠券列表；status 传 available / used / expired 时只返回对应状态。"""
-    with db.transaction() as data:
-        used_map = copy.deepcopy(_used_map(data))
-    items = [_decorate(c, used_map) for c in COUPONS]
+def list_coupons(db: Session, user_id: str, status: str | None = None) -> list:
+    wallet = _wallet_map(db, user_id)
+    items = [_decorate(c, wallet.get(c["id"])) for c in COUPONS]
     if status in ("available", "used", "expired"):
         items = [c for c in items if c["state"] == status]
     return items
 
 
-def summary(db) -> dict:
-    items = list_coupons(db)
+def summary(db: Session, user_id: str) -> dict:
+    items = list_coupons(db, user_id)
     counts = {"available": 0, "used": 0, "expired": 0}
     for c in items:
         counts[c["state"]] = counts.get(c["state"], 0) + 1
     return counts
 
 
-def validate_for_use(db, coupon_id: str, goods_amount: int, cart: list | None = None) -> dict:
-    """校验优惠券能否用于当前订单，返回券信息。
-
-    cart 传入时按券的适用分类累计「适用商品小计」判断门槛；不传时按 goods_amount。
-    """
+def validate_for_use(db: Session, user_id: str, coupon_id: str, goods_amount: int, cart: list | None = None) -> dict:
     coupon = get_coupon_by_id(coupon_id)
     if not coupon:
         raise AppError("优惠券不存在")
-    if coupon.get("status") == "expired":
+    if is_expired(coupon):
         raise AppError("优惠券已过期")
-    with db.transaction() as data:
-        used_map = _used_map(data)
-        if used_map.get(coupon_id, {}).get("used"):
-            raise AppError("优惠券已使用")
+    wallet = _wallet_map(db, user_id).get(coupon_id)
+    if wallet and wallet.used:
+        raise AppError("优惠券已使用")
     applicable = pricing.calc_coupon_applicable_amount(cart, coupon) if cart is not None else goods_amount
     if applicable < coupon["threshold"]:
         if coupon.get("scopeCategoryId") and applicable == 0:
@@ -70,15 +76,19 @@ def validate_for_use(db, coupon_id: str, goods_amount: int, cart: list | None = 
     return coupon
 
 
-def mark_used(data: dict, coupon_id: str, order_no: str, ts: int) -> None:
-    """在订单创建的同一事务内标记优惠券已使用。"""
-    used_map = _used_map(data)
-    used_map[coupon_id] = {"used": True, "orderNo": order_no, "usedAt": ts}
+def mark_used(db: Session, user_id: str, coupon_id: str, order_no: str, ts: int) -> None:
+    wallet = _wallet_map(db, user_id).get(coupon_id)
+    if not wallet:
+        wallet = CouponWallet(user_id=user_id, coupon_id=coupon_id)
+        db.add(wallet)
+    wallet.used = True
+    wallet.order_no = order_no
+    wallet.used_at = ts
 
 
-def release_for_order(data: dict, order_no: str) -> None:
-    """取消 / 超时关闭订单时退回已核销的优惠券。"""
-    used_map = _used_map(data)
-    for cid, info in list(used_map.items()):
-        if info.get("orderNo") == order_no:
-            used_map.pop(cid, None)
+def release_for_order(db: Session, user_id: str, order_no: str) -> None:
+    rows = db.query(CouponWallet).filter(CouponWallet.user_id == user_id, CouponWallet.order_no == order_no).all()
+    for row in rows:
+        row.used = False
+        row.order_no = None
+        row.used_at = None

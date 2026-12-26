@@ -18,7 +18,7 @@ export const STATUS_TEXT = {
   DELIVERING: '配送中',
   COMPLETED: '已完成',
   CANCELLED: '已取消',
-  CLOSED: '超时关闭',
+  CLOSED: '已取消',
 };
 
 export const REFUND_TEXT = {

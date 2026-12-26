@@ -1,9 +1,14 @@
 {
-  "name": "shousi-miniprogram",
-  "version": "1.0.0",
+  "name": "shousi",
+  "version": "3.0.0",
   "private": true,
-  "description": "寿司外卖微信小程序（点餐 / 购物车 / 订单 / 支付）",
+  "description": "鮨 · 松本寿司点单：Taro 用户端、商家后台与 FastAPI 服务",
   "scripts": {
-    "test": "node --test tests"
+    "test": "node --test tests",
+    "test:server": "python -m pytest server/tests -q",
+    "dev:admin": "pnpm --dir apps/admin dev",
+    "dev:client": "pnpm --dir apps/client dev:h5",
+    "build:client": "pnpm --dir apps/client build:h5",
+    "build:admin": "pnpm --dir apps/admin build"
   }
 }
