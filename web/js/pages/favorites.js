@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { state } from '../store.js';
 import { formatMoney, formatPriceShort } from '../format.js';
-import { appEl, esc, toast, navbar, dishImg, stars, emptyState } from '../ui.js';
+import { appEl, esc, toast, navbar, dishImg, stars, emptyState, animateAdd } from '../ui.js';
 import { addDishToCart } from './menu.js';
 
 export async function render() {
@@ -67,6 +67,9 @@ export const actions = {
       location.hash = '#/dish/' + encodeURIComponent(dish.id);
       return;
     }
-    if (addDishToCart(dish, [], 1)) render();
+    if (addDishToCart(dish, [], 1)) {
+      render();
+      animateAdd(document.querySelector('[data-action="fav-add"][data-id="' + dish.id + '"]'));
+    }
   },
 };

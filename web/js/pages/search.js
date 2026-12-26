@@ -1,12 +1,42 @@
 // 搜索结果页：关键词搜索（名称/描述/标签/分类）、结果列表、加购、空状态
 import { state, dishById, categoryName } from '../store.js';
 import { formatPriceShort } from '../format.js';
-import { appEl, esc, toast, navbar, dishImg, stars, emptyState } from '../ui.js';
+import { appEl, esc, toast, navbar, dishImg, stars, emptyState, animateAdd } from '../ui.js';
 import { addDishToCart } from './menu.js';
 
 let keyword = '';
 
 const HOT = ['三文鱼', '金枪鱼', '海胆', '鳗鱼', '手卷', '天妇罗'];
+const HISTORY_KEY = 'shousi:web:searchHistory';
+
+// 搜索历史（与小程序一致）：localStorage 持久化，最近 8 条
+function loadHistory() {
+  try {
+    const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveHistory(word) {
+  const w = String(word || '').trim();
+  if (!w) return;
+  const next = [w].concat(loadHistory().filter(function (x) { return x !== w; })).slice(0, 8);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch (e) {
+    // 忽略存储异常
+  }
+}
+
+function clearHistory() {
+  try {
+    localStorage.removeItem(HISTORY_KEY);
+  } catch (e) {
+    // 忽略存储异常
+  }
+}
 
 function matches(dish, kw) {
   if (!kw) return false;
@@ -23,7 +53,19 @@ function matches(dish, kw) {
 function resultsHtml() {
   const kw = keyword.trim();
   if (!kw) {
+    const history = loadHistory();
+    const historyHtml = history.length
+      ? '<div class="search-empty"><div class="history-row"><span class="search-empty-title">搜索历史</span>' +
+        '<button class="history-clear" data-action="search-clear-history">清空</button></div><div class="hot-list">' +
+        history
+          .map(function (h) {
+            return '<button class="hot-tag" data-action="search-history" data-word="' + esc(h) + '">' + esc(h) + '</button>';
+          })
+          .join('') +
+        '</div></div>'
+      : '';
     return (
+      historyHtml +
       '<div class="search-empty"><div class="search-empty-title">热门搜索</div><div class="hot-list">' +
       HOT.map(function (h) {
         return '<button class="hot-tag" data-action="search-hot" data-word="' + esc(h) + '">' + esc(h) + '</button>';
@@ -86,6 +128,16 @@ export function render() {
 export const actions = {
   'search-hot': function (el) {
     keyword = el.dataset.word || '';
+    saveHistory(keyword);
+    render();
+  },
+  'search-history': function (el) {
+    keyword = el.dataset.word || '';
+    saveHistory(keyword);
+    render();
+  },
+  'search-clear-history': function () {
+    clearHistory();
     render();
   },
   'search-clear': function () {
@@ -99,7 +151,10 @@ export const actions = {
       location.hash = '#/dish/' + encodeURIComponent(dish.id);
       return;
     }
-    if (addDishToCart(dish, [], 1)) paintResults();
+    if (addDishToCart(dish, [], 1)) {
+      paintResults();
+      animateAdd(document.querySelector('[data-action="search-add"][data-id="' + dish.id + '"]'));
+    }
   },
   'dish-open': function (el) {
     if (el.dataset.id) location.hash = '#/dish/' + encodeURIComponent(el.dataset.id);
@@ -111,4 +166,10 @@ export function onInput(event) {
   if (!t || t.id !== 'search-input') return;
   keyword = t.value;
   paintResults();
+}
+
+export function onKeydown(event) {
+  const t = event.target;
+  if (!t || t.id !== 'search-input') return;
+  if (event.key === 'Enter') saveHistory(keyword);
 }

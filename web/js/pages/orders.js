@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { state, dishById } from '../store.js';
 import { formatMoney, formatTime } from '../format.js';
 import { ORDER_FILTERS } from '../constants.js';
-import { appEl, esc, toast, showModal, navbar, tabbar, dishImg } from '../ui.js';
+import { appEl, esc, toast, showModal, navbar, tabbar, dishImg, hydrateIcons } from '../ui.js';
 import { reorder, showPickupCode, contactMerchant } from './shared.js';
 
 function orderButtons(order) {
@@ -77,6 +77,10 @@ function cardHtml(order) {
   );
 }
 
+const PAGE_SIZE = 10;
+let ordersObserver = null;
+let appendNextChunk = null;
+
 export async function render(route) {
   const queryFilter = route && route.query && route.query.get('filter');
   const filter = ORDER_FILTERS.some((f) => f.id === queryFilter) ? queryFilter : state.filter || 'all';
@@ -107,7 +111,10 @@ export async function render(route) {
       '<div class="empty"><div class="empty-icon" data-icon="receipt"></div><div class="empty-text">暂无' + (filter === 'all' ? '' : esc((ORDER_FILTERS.find((f) => f.id === filter) || {}).name)) + '订单</div>' +
       '<a class="empty-btn" href="#/menu">去点餐</a></div>';
   } else {
-    body = orders.map(cardHtml).join('');
+    // 分页渲染：首屏 PAGE_SIZE 条，触底（哨兵进入视口）追加下一页（与小程序一致）
+    body =
+      orders.slice(0, PAGE_SIZE).map(cardHtml).join('') +
+      '<div id="orders-sentinel" class="list-tip">' + (orders.length > PAGE_SIZE ? '加载中…' : '没有更多订单了') + '</div>';
   }
 
   appEl.innerHTML =
@@ -115,6 +122,38 @@ export async function render(route) {
     '<div class="order-tabs">' + tabsHtml + '</div>' +
     '<main class="page orders-page" id="orders-page">' + body + '</main>' +
     tabbar('orders');
+
+  if (ordersObserver) {
+    ordersObserver.disconnect();
+    ordersObserver = null;
+  }
+  appendNextChunk = null;
+  const sentinel = document.getElementById('orders-sentinel');
+  if (sentinel && orders.length > PAGE_SIZE) {
+    let rendered = PAGE_SIZE;
+    appendNextChunk = function () {
+      const nextSlice = state.orders.slice(rendered, rendered + PAGE_SIZE);
+      if (!nextSlice.length) return;
+      rendered += nextSlice.length;
+      sentinel.insertAdjacentHTML('beforebegin', nextSlice.map(cardHtml).join(''));
+      hydrateIcons(document.getElementById('orders-page'));
+      if (rendered >= state.orders.length) {
+        sentinel.textContent = '没有更多订单了';
+        if (ordersObserver) ordersObserver.disconnect();
+      }
+    };
+    if ('IntersectionObserver' in window) {
+      ordersObserver = new IntersectionObserver(
+        function (entries) {
+          if (entries[0].isIntersecting && appendNextChunk) appendNextChunk();
+        },
+        { rootMargin: '200px' }
+      );
+      ordersObserver.observe(sentinel);
+    } else {
+      sentinel.innerHTML = '<button class="btn ghost" data-action="orders-more">加载更多</button>';
+    }
+  }
 }
 
 async function payOrder(orderNo) {
@@ -146,6 +185,9 @@ async function cancelOrder(orderNo) {
 }
 
 export const actions = {
+  'orders-more': function () {
+    if (appendNextChunk) appendNextChunk();
+  },
   'order-open': function (el) {
     if (el.dataset.no) location.hash = '#/order/' + encodeURIComponent(el.dataset.no);
   },

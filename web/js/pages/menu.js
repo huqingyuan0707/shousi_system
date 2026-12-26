@@ -2,7 +2,7 @@
 import { state, currentStore, dishById } from '../store.js';
 import * as cartLib from '../cart.js';
 import { formatMoney, formatPriceShort } from '../format.js';
-import { appEl, layerEl, esc, toast, navbar, tabbar, dishImg, stars } from '../ui.js';
+import { appEl, layerEl, esc, toast, navbar, tabbar, dishImg, stars, animateAdd } from '../ui.js';
 
 export function addDishToCart(dish, selections, qty, silent) {
   if (!dish) return false;
@@ -224,6 +224,10 @@ export function render() {
               return '<span class="tag">' + esc(t) + '</span>';
             })
             .join('');
+          const lowStock =
+            !disabled && d.stockRemaining != null && d.stockRemaining > 0 && d.stockRemaining <= 5
+              ? '<span class="tag">仅剩 ' + d.stockRemaining + ' 份</span>'
+              : '';
           return (
             '<div class="dish-card ' +
             (disabled ? 'disabled' : '') +
@@ -247,6 +251,7 @@ export function render() {
             stars(d.rating) +
             badge +
             tags +
+            lowStock +
             '</div>' +
             '<div class="dish-bottom">' +
             '<div class="dish-price">¥' +
@@ -265,6 +270,29 @@ export function render() {
   const cartBadge = amounts.count > 0 ? '<i class="cart-badge">' + amounts.count + '</i>' : '';
   const barText = '去结算';
   const deliveryDisabled = !store.supportsDelivery;
+  // 首页提示与购物车栏小字：与小程序一致（起送差额/配送费/免配送费提示）
+  let noticeText = '';
+  let noticeError = false;
+  if (state.deliveryType === 'pickup') {
+    noticeText = '到店自取 · ' + (store.fullName || store.name || '') + ' · 营业 ' + (store.businessHours || '');
+  } else if (!store.supportsDelivery) {
+    noticeText = '当前门店不支持配送，请切换门店或选择到店自取';
+    noticeError = true;
+  } else {
+    noticeText =
+      '外卖配送 · 满 ' + rules.minOrderAmount / 100 + ' 元起送 · 满 ' + rules.freeDeliveryThreshold / 100 + ' 元免配送费';
+  }
+  let cartTip = '';
+  if (amounts.count === 0) cartTip = '购物车是空的，快选几贯寿司吧';
+  else if (state.deliveryType === 'delivery' && !store.supportsDelivery) cartTip = '当前门店不支持配送';
+  else if (amounts.minOrderShortfall > 0) cartTip = '差 ¥' + formatMoney(amounts.minOrderShortfall) + ' 起送';
+  else
+    cartTip =
+      state.deliveryType === 'delivery'
+        ? amounts.deliveryFee
+          ? '另需配送费 ¥' + formatMoney(amounts.deliveryFee)
+          : '已免配送费'
+        : '到店自取免配送费';
 
   appEl.innerHTML =
     '<main class="menu-page">' +
@@ -289,8 +317,8 @@ export function render() {
     '</button>' +
     '</div></div>' +
     '<button class="search-entry" data-action="go-hash" data-target="#/search"><span class="search-entry-icon" data-icon="search"></span><span>搜索寿司、刺身、卷物</span></button>' +
-    '<div class="notice">' +
-    esc(store.slogan || '当日鲜鱼，按份现做') +
+    '<div class="notice' + (noticeError ? ' error' : '') + '">' +
+    esc(noticeText) +
     '</div>' +
     '<div class="menu-body">' +
     '<aside class="cat-list">' +
@@ -307,8 +335,8 @@ export function render() {
     '</span>' +
     cartBadge +
     '<span class="cart-total">¥' +
-    formatMoney(amounts.goodsAmount) +
-    '</span>' +
+    formatMoney(amounts.totalAmount) +
+    '</span><span class="cart-bar-tip">' + esc(cartTip) + '</span>' +
     '</button>' +
     '<button class="cart-bar-btn ' +
     (amounts.count > 0 ? '' : 'disabled') +
@@ -346,11 +374,15 @@ export const actions = {
   'dish-add': function (el) {
     const dish = dishById(el.dataset.id);
     if (!dish) return;
+    // 与小程序一致：需选规格的商品直接进详情页选规格，不在列表弹规格窗
     if (dish.needsSpecSelection) {
-      openSpecPopup(dish);
+      location.hash = '#/dish/' + encodeURIComponent(dish.id);
       return;
     }
-    if (addDishToCart(dish, [], 1)) render();
+    if (addDishToCart(dish, [], 1)) {
+      render();
+      animateAdd(document.querySelector('[data-action="dish-add"][data-id="' + dish.id + '"]'));
+    }
   },
   'popup-mask': function (el, event) {
     if (event.target === el) closePopup();

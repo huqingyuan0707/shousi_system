@@ -9,6 +9,21 @@ export function esc(value) {
   });
 }
 
+// 加购动效：按钮弹跳（anim-add）+ 悬浮购物车角标 bump（anim-cart-bump），与小程序端一致
+export function animateAdd(el) {
+  if (el && el.classList) {
+    el.classList.remove('anim-add');
+    void el.offsetWidth;
+    el.classList.add('anim-add');
+  }
+  const badge = document.querySelector('.cart-badge');
+  if (badge) {
+    badge.classList.remove('anim-cart-bump');
+    void badge.offsetWidth;
+    badge.classList.add('anim-cart-bump');
+  }
+}
+
 export function toast(message) {
   const el = document.createElement('div');
   el.className = 'toast';

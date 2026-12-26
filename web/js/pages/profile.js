@@ -1,7 +1,7 @@
 // 个人中心页：头像 / 昵称 / 会员等级 / 设置入口，优惠券 · 积分 · 收藏三列，分组功能列表
 import { api } from '../api.js';
 import { state } from '../store.js';
-import { appEl, esc, navbar, tabbar } from '../ui.js';
+import { appEl, esc, toast, showModal, navbar, tabbar } from '../ui.js';
 import { contactMerchant } from './shared.js';
 
 export async function render() {
@@ -19,11 +19,13 @@ export async function render() {
   }
   state.profile = profile;
   const user = state.user;
+  const loggedIn = !!user;
   const stats = profile.stats || {};
   const coupons = profile.couponCounts || {};
-  const nickname = (user && user.nickname) || profile.nickname || '食客';
-  const level = profile.memberLevel || '黄金会员';
-  const avatarText = String(nickname).slice(0, 1);
+  // 未登录态与小程序一致：点击登录 / 登录后享会员权益 / 积分为 0
+  const nickname = loggedIn ? (user.nickname || profile.nickname || '食客') : '点击登录';
+  const level = loggedIn ? profile.memberLevel || '黄金会员' : '登录后享会员权益';
+  const avatarText = loggedIn ? String(nickname).slice(0, 1) : '食';
 
   const headHtml =
     '<div class="avatar" aria-hidden="true">' + esc(avatarText) + '</div>' +
@@ -70,10 +72,12 @@ export async function render() {
   appEl.innerHTML =
     navbar('我的') +
     '<main class="page profile-page">' +
-    '<div class="profile-head">' + headHtml + '</div>' +
+    (loggedIn
+      ? '<div class="profile-head">' + headHtml + '</div>'
+      : '<a class="profile-head" href="#/login?redirect=profile">' + headHtml + '</a>') +
     '<div class="asset-card">' +
     '<a class="asset-item" href="#/coupons"><b>' + (coupons.available || 0) + '</b><span>优惠券</span></a>' +
-    '<div class="asset-item"><b>' + (profile.points || 0) + '</b><span>积分</span></div>' +
+    '<button class="asset-item" data-action="profile-points"><b>' + (loggedIn ? profile.points || 0 : 0) + '</b><span>积分</span></button>' +
     '<a class="asset-item" href="#/favorites"><b>' + (stats.favoriteCount || 0) + '</b><span>收藏</span></a>' +
     '</div>' +
     '<div class="sheet-card cells">' + cells + '</div>' +
@@ -83,6 +87,18 @@ export async function render() {
 }
 
 export const actions = {
+  'profile-points': function () {
+    if (!state.user) {
+      toast('登录后可查看积分');
+      return;
+    }
+    showModal({
+      title: '我的积分',
+      content: '当前积分 ' + ((state.profile && state.profile.points) || 0) + '\n完成订单、评价可获得积分，积分可在后续版本兑换商品。',
+      confirmText: '我知道了',
+      hideCancel: true,
+    });
+  },
   'profile-contact': function () {
     contactMerchant(null);
   },

@@ -2,8 +2,8 @@
 import { api } from '../api.js';
 import { state, currentStore, dishById, ensureCoupons, couponById } from '../store.js';
 import * as cartLib from '../cart.js';
-import { formatMoney } from '../format.js';
-import { appEl, esc, toast, showModal, navbar, dishImg } from '../ui.js';
+import { formatMoney, genTimeSlots, isOpenNow } from '../format.js';
+import { appEl, esc, toast, navbar, dishImg } from '../ui.js';
 import { chooseCouponSheet } from './shared.js';
 
 function validCheckedItems() {
@@ -25,7 +25,16 @@ function currentAddress() {
   return list.find((a) => a.isDefault) || list[0];
 }
 
+// 登录守卫（与小程序一致）：未登录跳转登录页并回跳结算页
+function guardLogin() {
+  if (state.user) return true;
+  toast('请先登录后结算');
+  location.hash = '#/login?redirect=checkout';
+  return false;
+}
+
 export async function render() {
+  if (!guardLogin()) return;
   try {
     await ensureCoupons();
   } catch (e) {
@@ -57,7 +66,13 @@ export async function render() {
   const amounts = cartLib.calcOrderAmounts(items, state.deliveryType, coupon, state.dishes);
   const isDelivery = state.deliveryType === 'delivery';
   const address = currentAddress();
-  const timeSlots = isDelivery ? state.meta.deliveryTimeSlots || [] : state.meta.pickupTimeSlots || [];
+  // 时段按营业时间与当前时刻动态生成（与小程序同一算法）；已选时段失效时回落到首项
+  const timeSlots = genTimeSlots(store, state.deliveryType);
+  if (isDelivery) {
+    if (timeSlots.indexOf(state.deliveryTime) < 0) state.deliveryTime = timeSlots[0];
+  } else if (timeSlots.indexOf(state.pickupTime) < 0) {
+    state.pickupTime = timeSlots[0];
+  }
   const currentTime = isDelivery ? state.deliveryTime : state.pickupTime;
 
   const contactHtml = isDelivery
@@ -126,6 +141,12 @@ export async function render() {
     .join('');
 
   const couponEl = coupon ? cartLib.couponEligibility(coupon, items, state.dishes) : null;
+  const showSimulateFail = !!(state.meta.payConfig && state.meta.payConfig.showSimulateFail);
+  const demoHtml = showSimulateFail
+    ? '<div class="demo-box"><div class="demo-title">演示开关</div><div class="demo-actions">' +
+      '<button class="demo-btn ' + (state.simulateFailNext ? 'active' : '') + '" data-action="checkout-toggle-fail">' + (state.simulateFailNext ? '下次支付将模拟失败（点击关闭）' : '模拟下次支付失败') + '</button>' +
+      '</div><div class="demo-tip">用于演示「支付失败 → 重新支付」异常流程，开启后仅本次支付失败。</div></div>'
+    : '';
 
   appEl.innerHTML =
     navbar('确认订单', '#/cart') +
@@ -155,9 +176,7 @@ export async function render() {
     (amounts.minOrderShortfall > 0 ? '<div class="min-tip">外卖配送满 ' + formatMoney(state.meta.rules.minOrderAmount) + ' 元起送，还差 ' + formatMoney(amounts.minOrderShortfall) + ' 元</div>' : '') +
     '</div>' +
     '<div class="sheet-card"><div class="card-title">支付方式<span class="required-hint">必选</span></div>' + channelsHtml +
-    '<div class="demo-box"><div class="demo-title">演示开关</div><div class="demo-actions">' +
-    '<button class="demo-btn ' + (state.simulateFailNext ? 'active' : '') + '" data-action="checkout-toggle-fail">' + (state.simulateFailNext ? '下次支付将模拟失败（点击关闭）' : '模拟下次支付失败') + '</button>' +
-    '</div><div class="demo-tip">用于演示「支付失败 → 重新支付」异常流程，开启后仅本次支付失败。</div></div></div>' +
+    demoHtml + '</div>' +
     '<div class="cart-bottom-space"></div>' +
     '</main>' +
     '<div class="cart-bar submit-bar">' +
@@ -180,6 +199,7 @@ async function doPay(order) {
 
 async function submit() {
   if (state.submitting) return;
+  if (!guardLogin()) return;
   const items = validCheckedItems();
   if (!items.length) {
     toast('请先选择要结算的商品');
@@ -187,6 +207,11 @@ async function submit() {
   }
   const isDelivery = state.deliveryType === 'delivery';
   const store = currentStore();
+  // 营业时间校验（与小程序一致）：打烊门店不可下单
+  if (!isOpenNow(store)) {
+    toast('门店已打烊（营业时间 ' + store.businessHours + '），请稍后再下单');
+    return;
+  }
   const address = currentAddress();
   if (isDelivery) {
     if (!address) {
@@ -251,18 +276,8 @@ async function submit() {
     state.checkoutRemark = '';
     state.submitting = false;
 
-    const pay = await showModal({
-      title: '订单已提交',
-      content: '订单号：' + order.orderNo + '\n实付金额：¥' + formatMoney(order.totalAmount) + '\n是否立即支付？',
-      confirmText: '立即支付',
-      cancelText: '稍后支付',
-    });
-    if (pay) {
-      await doPay(order);
-    } else {
-      toast('订单已保存，可在订单列表继续支付');
-      location.hash = '#/order/' + encodeURIComponent(order.orderNo);
-    }
+    // 与小程序一致：下单后直接发起支付，失败进入支付结果页重试（订单保留在待付款）
+    await doPay(order);
   } catch (err) {
     state.submitting = false;
     toast((err && err.message) || '提交订单失败，请重试');

@@ -5,7 +5,7 @@ import { formatMoney } from '../format.js';
 import { appEl, esc, toast, navbar } from '../ui.js';
 
 let page = { orderNo: '', type: '仅退款', reason: '', submitting: false };
-const TYPES = ['仅退款', '补送', '其他'];
+const TYPES = ['仅退款', '退货退款', '补发餐品'];
 
 function progressHtml(order) {
   const a = order.afterSale;
@@ -15,7 +15,7 @@ function progressHtml(order) {
     '<div class="info-row"><span class="info-label">售后类型</span><span>' + esc(a.type) + '</span></div>' +
     '<div class="info-row"><span class="info-label">售后原因</span><span>' + esc(a.reason) + '</span></div>' +
     '<div class="info-row"><span class="info-label">处理状态</span><span class="after-status">' + esc(statusText) + '</span></div>' +
-    '<div class="after-tip">售后审核中，请耐心等待，请勿重复申请</div>' +
+    (a.status === 'pending' ? '<div class="after-tip">售后审核中，请耐心等待，请勿重复申请</div>' : '') +
     '</div>'
   );
 }

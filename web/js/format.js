@@ -54,6 +54,52 @@ export function formatClock(ts) {
   return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
 
+// ---- 营业时间与动态时段（与小程序 config/rules.js 同一算法，双端统一） ----
+
+// 解析营业时间文案（如 '10:30 - 21:30'）为当日分钟数区间；格式不合法返回 null
+export function parseBusinessHours(store) {
+  const text = store && store.businessHours ? String(store.businessHours) : '';
+  const m = text.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const openMin = Number(m[1]) * 60 + Number(m[2]);
+  const closeMin = Number(m[3]) * 60 + Number(m[4]);
+  if (!(closeMin > openMin)) return null;
+  return { openMin, closeMin };
+}
+
+// 当前是否在营业时间内（[开门, 打烊)）；营业时间配置不合法时不拦截下单
+export function isOpenNow(store, now) {
+  const hours = parseBusinessHours(store);
+  if (!hours) return true;
+  const d = now instanceof Date ? now : new Date(now == null ? Date.now() : Number(now));
+  const mins = d.getHours() * 60 + d.getMinutes();
+  return mins >= hours.openMin && mins < hours.closeMin;
+}
+
+function fmtSlotTime(mins) {
+  return pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60);
+}
+
+// 按当前时刻与营业时间动态生成可约时段：首项为尽快项，其余为自「当前+制备时间」起、
+// 每 30 分钟一个、截至打烊前 30 分钟的时段；已过或临近打烊时仅尽快项
+export function genTimeSlots(store, type, now) {
+  const isPickup = type === 'pickup';
+  const asap = isPickup ? '尽快取餐（约 20 分钟）' : '尽快送达（约 40 分钟）';
+  const hours = parseBusinessHours(store);
+  if (!hours) return [asap];
+  const d = now instanceof Date ? now : new Date(now == null ? Date.now() : Number(now));
+  const lead = isPickup ? 30 : 60;
+  let start = d.getHours() * 60 + d.getMinutes() + lead;
+  start = Math.ceil(start / 30) * 30;
+  if (start < hours.openMin) start = Math.ceil(hours.openMin / 30) * 30;
+  const last = hours.closeMin - 30;
+  const slots = [asap];
+  for (let t = start; t <= last; t += 30) {
+    slots.push(isPickup ? fmtSlotTime(t) : fmtSlotTime(t) + '-' + fmtSlotTime(t + 30));
+  }
+  return slots;
+}
+
 export function maskPhone(phone) {
   const p = String(phone || '');
   if (p.length < 7) return p;

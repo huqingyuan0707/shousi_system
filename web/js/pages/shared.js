@@ -4,7 +4,8 @@ import * as cartLib from '../cart.js';
 import { formatMoney } from '../format.js';
 import { esc, toast, showModal, showSheet } from '../ui.js';
 
-// 再次下单：把历史订单商品按当前菜单重新加入购物车（已下架/售罄/库存不足的菜品跳过并提示）
+// 再次下单：把历史订单商品按当前菜单重新加入购物车（已下架/售罄/不存在跳过，
+// 数量按剩余库存与购物车已有数量封顶，与小程序 cartService.reorderFromOrder 一致）
 export function reorder(order) {
   if (!order || !Array.isArray(order.items)) return { added: 0, skipped: 0 };
   let added = 0;
@@ -15,8 +16,15 @@ export function reorder(order) {
       skipped += 1;
       return;
     }
+    const remain = dish.stockRemaining == null ? Infinity : dish.stockRemaining;
+    const inCart = cartLib.countDish(cartLib.loadCart(), dish.id);
+    const available = Math.min(item.qty || 1, remain - inCart);
+    if (available <= 0) {
+      skipped += 1;
+      return;
+    }
     try {
-      cartLib.addToCart(dish, item.selections || [], item.qty || 1);
+      cartLib.addToCart(dish, item.selections || [], available);
       added += 1;
     } catch (err) {
       skipped += 1;
@@ -24,11 +32,11 @@ export function reorder(order) {
   });
   state.cart = cartLib.loadCart();
   if (added === 0) {
-    toast('商品已售罄或下架，暂时无法再次下单');
+    toast('订单中的商品暂不可售，请重新选择商品');
   } else if (skipped > 0) {
-    toast('部分商品已售罄或下架，已加入其余 ' + added + ' 件');
+    toast('部分商品已售罄或下架，已加入其余商品');
   } else {
-    toast('已加入购物车');
+    toast('已重新加入购物车');
   }
   return { added, skipped };
 }
@@ -66,12 +74,17 @@ export function chooseCouponSheet(currentId) {
     const list = (state.coupons || []).slice().sort(function (a, b) {
       return (b.amount || 0) - (a.amount || 0);
     });
+    // 可用性按有效已勾选商品计算（失效商品不计入，与购物车/结算页口径一致）
+    const validItems = cartLib.checkedItems(cartLib.loadCart()).filter(function (it) {
+      const d = dishById(it.dishId);
+      return d && d.onSale !== false && !d.soldOut && !(d.stockRemaining != null && it.qty > d.stockRemaining);
+    });
     const html =
       '<div class="sheet-head"><span>选择优惠券</span><button class="sheet-close" data-sheet="close">×</button></div>' +
       '<div class="coupon-sheet-list">' +
       list
         .map(function (c) {
-          const el = cartLib.couponEligibility(c, cartLib.checkedItems(cartLib.loadCart()), state.dishes);
+          const el = cartLib.couponEligibility(c, validItems, state.dishes);
           const active = currentId === c.id;
           return (
             '<button class="coupon-card small ' +

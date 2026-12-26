@@ -3,7 +3,7 @@ const { statusText } = require('../../config/rules');
 const { formatMoney, formatTime } = require('../../utils/format');
 const ui = require('../../utils/ui');
 
-const TYPES = ['仅退款', '补发餐品'];
+const TYPES = ['仅退款', '退货退款', '补发餐品'];
 
 Page({
   data: {

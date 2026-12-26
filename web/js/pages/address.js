@@ -47,25 +47,25 @@ export async function render(route) {
           return (
             '<div class="address-card" data-action="address-choose" data-id="' + esc(a.id) + '">' +
             '<div class="addr-main"><div class="addr-line"><span class="addr-name">' + esc(a.name) + '</span><span class="addr-phone">' + esc(a.phone) + '</span>' +
-            (a.isDefault ? '<span class="tag red">默认</span>' : '') + '</div>' +
-            '<div class="addr-detail">' + esc(a.detail) + '</div></div>' +
+            (a.isDefault ? '<span class="tag red">默认地址</span>' : '') + '</div>' +
+            '<div class="addr-detail">' + esc(a.detail) + '</div>' +
+            (a.isDefault ? '' : '<button class="link-btn addr-default-btn" data-action="address-default" data-id="' + esc(a.id) + '">设为默认</button>') + '</div>' +
             '<div class="address-ops">' +
-            (a.isDefault ? '' : '<button class="link-btn" data-action="address-default" data-id="' + esc(a.id) + '">设为默认</button>') +
-            '<button class="link-btn" data-action="address-edit" data-id="' + esc(a.id) + '">编辑</button>' +
-            '<button class="link-btn danger" data-action="address-delete" data-id="' + esc(a.id) + '">删除</button>' +
+            '<button class="icon-op" data-action="address-edit" data-id="' + esc(a.id) + '" aria-label="编辑"><span data-icon="edit"></span></button>' +
+            '<button class="icon-op danger" data-action="address-delete" data-id="' + esc(a.id) + '" aria-label="删除"><span data-icon="trash"></span></button>' +
             '</div></div>'
           );
         })
         .join('')
     : '<div class="empty"><div class="empty-icon" data-icon="location"></div><div class="empty-text">还没有收货地址</div>' +
-      '<button class="empty-btn" data-action="address-add">新增地址</button></div>';
+      '<button class="empty-btn" data-action="address-add">新增收货地址</button></div>';
 
   appEl.innerHTML =
     navbar('收货地址', page.selectMode ? '#/checkout' : '#/profile') +
     '<main class="page address-page">' +
     (page.selectMode ? '<div class="cart-type-tip">请选择一个收货地址用于本次外卖配送</div>' : '') +
     '<div class="address-list">' + listHtml + '</div>' +
-    (list.length ? '<div class="form-actions"><button class="btn primary block" data-action="address-add">+ 新增地址</button></div>' : '') +
+    (list.length ? '<div class="form-actions addr-foot"><button class="btn primary block" data-action="address-add">新增收货地址</button></div>' : '') +
     '</main>';
 }
 

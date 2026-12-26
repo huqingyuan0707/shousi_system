@@ -30,7 +30,7 @@ const PATHS = {
   "heart-fill":
     '<path d="M12 20s-7-4.4-7-9.6A4.1 4.1 0 0 1 9.1 6.3 4.4 4.4 0 0 1 12 8.1a4.4 4.4 0 0 1 2.9-1.8A4.1 4.1 0 0 1 19 10.4C19 15.6 12 20 12 20Z" fill="currentColor"/>',
   settings:
-    '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/>',
+    '<path d="M4 7h9"/><path d="M18 7h2"/><circle cx="15.5" cy="7" r="2.2"/><path d="M4 12h2"/><path d="M11 12h9"/><circle cx="8.5" cy="12" r="2.2"/><path d="M4 17h9"/><path d="M18 17h2"/><circle cx="15.5" cy="17" r="2.2"/>',
   headset:
     '<path d="M4.5 13v-1.5a7.5 7.5 0 0 1 15 0V13"/><rect x="3.5" y="12.5" width="3.4" height="5.4" rx="1.4"/><rect x="17.1" y="12.5" width="3.4" height="5.4" rx="1.4"/><path d="M19 18v1a2.5 2.5 0 0 1-2.5 2.2H13"/>',
   check: '<path d="m5 12.5 4.6 4.6L19 7.5"/>',

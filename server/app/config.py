@@ -56,6 +56,8 @@ PAY_CONFIG = {
     # mock：模拟支付，用于开发与演示；wechat：真实微信支付（需商户号与证书）
     "mode": "mock",
     "mockDelayMs": 300,
+    # 是否展示「模拟支付失败」演示开关（与小程序端一致，默认隐藏）
+    "showSimulateFail": False,
 }
 
 # 收银台可选支付方式

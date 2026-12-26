@@ -350,10 +350,167 @@
 .result-icon.success {
   background: var(--accent);
 }
+.result-actions.row {
+  flex-direction: row;
+  gap: 12px;
+}
+.result-actions.row .btn {
+  flex: 1;
+}
+
+/* 次按钮：白底 + 浅描边；主按钮高度 44 */
+.btn.ghost {
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.dish-foot .btn,
+.result-actions.row .btn {
+  height: 44px;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+.dish-foot .btn.ghost {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .foot-icon {
   font-size: 0;
 }
 .foot-icon .icon {
   width: 20px;
   height: 20px;
+}
+
+/* ---------- 地址管理 ---------- */
+.address-page {
+  padding-bottom: 96px;
+}
+.address-page .address-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+}
+.address-page .address-ops {
+  flex-direction: column;
+  gap: 2px;
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+.icon-op {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.icon-op.danger {
+  color: var(--accent);
+}
+.icon-op .icon {
+  width: 18px;
+  height: 18px;
+}
+.addr-default-btn {
+  margin-left: -6px;
+  font-size: 12px;
+}
+.addr-foot {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  box-sizing: border-box;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  margin: 0;
+  background: #fff;
+  box-shadow: 0 -2px 10px rgba(43, 35, 32, 0.06);
+  z-index: 20;
+}
+.addr-foot .btn.block {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* ---------- 双端统一补充：加购动效 / 配送跟踪时间线 / 首页提示 ---------- */
+@keyframes add-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.anim-add {
+  animation: add-pop 0.32s ease;
+}
+@keyframes cart-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.anim-cart-bump {
+  animation: cart-bump 0.35s ease;
+}
+.track-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.track-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ddd8d0;
+  flex: none;
+  align-self: center;
+  margin-right: 8px;
+}
+.track-dot.done {
+  background: var(--accent);
+}
+.track-dot.eta {
+  background: #f0c98a;
+}
+.track-label.bold {
+  font-weight: 700;
+}
+.track-time {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.notice.error {
+  background: #fdecea;
+  color: #a12f22;
+}
+.cart-bar-tip {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.history-clear {
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  cursor: pointer;
 }

@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { state, dishById, refreshMenu } from '../store.js';
 import * as cartLib from '../cart.js';
 import { formatMoney, formatPriceShort } from '../format.js';
-import { appEl, esc, toast, dishImg, stars } from '../ui.js';
+import { appEl, esc, toast, dishImg, stars, animateAdd } from '../ui.js';
 import { icon } from '../icons.js';
 import { addDishToCart } from './menu.js';
 
@@ -11,7 +11,7 @@ let page = { dishId: '', selections: {}, qty: 1 };
 
 function requiredGroups(dish) {
   return (dish.specGroups || []).filter(function (g) {
-    return g.id !== 'note' && (g.options || []).length > 1;
+    return g.id !== 'note' && g.required !== false && (g.options || []).length > 1;
   });
 }
 
@@ -225,6 +225,7 @@ export const actions = {
     if (addDishToCart(dish, collectSelections(dish), page.qty)) {
       page.qty = 1;
       render({ params: [page.dishId] });
+      animateAdd(document.querySelector('[data-action="dish-add-cart"]'));
     }
   },
   'dish-buy-now': function () {

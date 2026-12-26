@@ -60,8 +60,8 @@ function cancelledView(order, isTimeout) {
     '<div class="result-sub">' + esc(sub) + '</div>' +
     '<div class="sheet-card result-card"><div class="fee-row"><span>订单编号</span><span>' + esc(order.orderNo) + '</span></div>' +
     '<div class="fee-row"><span>订单金额</span><span>¥' + formatMoney(order.totalAmount) + '</span></div></div>' +
-    '<div class="result-actions"><a class="btn primary block" href="#/order/' + encodeURIComponent(order.orderNo) + '">查看订单</a>' +
-    '<a class="btn ghost block" href="#/menu">返回首页</a></div>' +
+    '<div class="result-actions row"><a class="btn ghost" href="#/order/' + encodeURIComponent(order.orderNo) + '">查看订单</a>' +
+    '<a class="btn primary" href="#/menu">返回首页</a></div>' +
     '</main>'
   );
 }

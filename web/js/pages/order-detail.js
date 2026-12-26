@@ -57,7 +57,8 @@ function progressHtml(order) {
 
 function pickupCodeHtml(order) {
   if (order.deliveryType !== 'pickup' || !order.pickupCode) return '';
-  if (order.status === 'CANCELLED' || order.status === 'CLOSED') return '';
+  // 与小程序一致：仅待接单/制作中/待取餐展示取餐码
+  if (['PENDING_ACCEPT', 'MAKING', 'WAITING_PICKUP'].indexOf(order.status) < 0) return '';
   return (
     '<div class="sheet-card pickup-card"><div class="pickup-label">取餐码</div>' +
     '<div class="pickup-code">' + esc(order.pickupCode) + '</div>' +
@@ -66,14 +67,34 @@ function pickupCodeHtml(order) {
 }
 
 function deliveryProgressHtml(order) {
-  if (order.status !== 'DELIVERING') return '';
+  // 配送跟踪时间线（与小程序一致）：外卖已支付订单展示六个节点时间
+  if (order.deliveryType === 'pickup') return '';
+  if (['CANCELLED', 'CLOSED'].indexOf(order.status) >= 0 || !order.paidAt) return '';
+  const points = [
+    ['已下单', order.createdAt, false],
+    ['已支付', order.paidAt, false],
+    ['商家已接单', order.acceptedAt, false],
+    ['骑手配送中', order.deliveringAt, false],
+    ['预计送达', order.estimatedAt, true],
+    ['已确认收货', order.completedAt, false],
+  ];
+  const rows = points
+    .map(function (p) {
+      const label = p[0];
+      const at = p[1];
+      const eta = p[2];
+      const done = !!at && !eta;
+      const timeText = at ? formatTime(at) : eta ? '' : '等待中';
+      return (
+        '<div class="track-line"><span class="track-dot ' + (done ? 'done' : eta ? 'eta' : '') + '"></span>' +
+        '<span class="track-label ' + (done ? 'bold' : '') + '">' + esc(label) + '</span>' +
+        '<span class="track-time">' + esc(timeText) + '</span></div>'
+      );
+    })
+    .join('');
   return (
-    '<div class="sheet-card delivery-card"><div class="card-title">配送进度</div>' +
-    '<div class="delivery-steps">' +
-    '<div class="d-step done"><span class="d-dot">✓</span>商家已出餐</div>' +
-    '<div class="d-step done"><span class="d-dot">✓</span>骑手已取餐，正在配送中</div>' +
-    '<div class="d-step"><span class="d-dot">3</span>即将送达（预计 ' + esc(formatTime(order.estimatedAt)) + '）</div>' +
-    '</div></div>'
+    '<div class="sheet-card delivery-card"><div class="card-title">配送跟踪</div>' + rows +
+    '<div class="tiny muted">配送进度将随商家与骑手操作实时更新；预计送达时间仅供参考。</div></div>'
   );
 }
 
@@ -201,9 +222,8 @@ function actionsHtml(order) {
     btn('detail-contact', '联系商家');
   } else if (s === 'DELIVERING') {
     btn('detail-contact', '联系商家');
-    btn('detail-confirm-receipt', '确认收货', true);
   } else if (s === 'COMPLETED') {
-    btn('detail-reorder', '再次下单', !order.reviewed);
+    btn('detail-reorder', '再次下单', !!order.reviewed);
     if (!order.reviewed) btn('detail-review', '评价', true);
     if (!order.afterSale) btn('detail-after-sale', '申请售后');
   } else if (s === 'CANCELLED' || s === 'CLOSED') {
@@ -342,15 +362,6 @@ export const actions = {
       return;
     }
     location.hash = '#/aftersale/' + encodeURIComponent(state.orderNo);
-  },
-  'detail-confirm-receipt': async function (el) {
-    const ok = await showModal({ title: '确认收货', content: '确认已收到餐品吗？', confirmText: '确认收货' });
-    if (!ok) return;
-    await runAction(async function () {
-      await api.transitionOrder(el.dataset.no, 'COMPLETED');
-      toast('已确认收货，订单完成');
-      await refresh();
-    });
   },
   'detail-demo': function (el) {
     return runAction(async function () {

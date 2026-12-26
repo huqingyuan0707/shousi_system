@@ -152,6 +152,16 @@ document.addEventListener('click', function (event) {
   }
 });
 
+document.addEventListener('keydown', function (event) {
+  if (current && current.onKeydown) {
+    try {
+      current.onKeydown(event);
+    } catch (e) {
+      // 按键处理异常不打断输入
+    }
+  }
+});
+
 document.addEventListener('input', function (event) {
   if (current && current.onInput) {
     try {

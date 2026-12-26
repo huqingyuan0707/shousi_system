@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { state } from '../store.js';
 import { formatMoney, formatTime } from '../format.js';
-import { appEl, esc, navbar, emptyState } from '../ui.js';
+import { appEl, esc, toast, navbar, emptyState } from '../ui.js';
 
 let page = { tab: 'available' };
 
@@ -51,7 +51,7 @@ export async function render(route) {
             (c.state === 'expired' ? '<div class="coupon-reason">已过期</div>' : '') +
             '</div>' +
             (c.state === 'available'
-              ? '<button class="coupon-use" data-action="go-hash" data-target="#/menu">去使用</button>'
+              ? '<button class="coupon-use" data-action="coupon-use" data-id="' + esc(c.id) + '">立即使用</button>'
               : '<span class="coupon-stamp">' + (c.state === 'used' ? '已使用' : '已过期') + '</span>') +
             '</div>'
           );
@@ -66,6 +66,13 @@ export async function render(route) {
 }
 
 export const actions = {
+  // 预选该券（与小程序一致）：写入共享 couponId，购物车/结算页会自动校验可用性
+  'coupon-use': function (el) {
+    if (!el.dataset.id) return;
+    state.couponId = el.dataset.id;
+    toast('已选中该优惠券，去点餐吧');
+    location.hash = '#/menu';
+  },
   'coupon-tab': function (el) {
     const tab = el.dataset.tab;
     if (!tab || tab === page.tab) return;

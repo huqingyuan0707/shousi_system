@@ -1,13 +1,23 @@
-// 设置页：清除购物车、清除本地缓存、退出登录、关于
+// 设置页：个人信息（昵称保存/去登录）、清除购物车、清除本地缓存、退出登录、关于
+import { api } from '../api.js';
 import { state, setUser } from '../store.js';
 import * as cartLib from '../cart.js';
 import { appEl, esc, toast, showModal, navbar } from '../ui.js';
 
+let editName = '';
+
 export function render() {
   const user = state.user;
+  editName = user ? user.nickname || '' : '';
+  const accountHtml = user
+    ? '<div class="sheet-card"><div class="card-title">个人信息</div>' +
+      '<input id="settings-nickname" class="input" maxlength="20" placeholder="请输入昵称" value="' + esc(user.nickname || '') + '" />' +
+      '<div class="form-actions"><button class="btn primary block" data-action="settings-save-nickname">保存昵称</button></div></div>'
+    : '<div class="sheet-card cells"><a class="cell" href="#/login?redirect=profile"><span class="cell-name">去登录</span><span class="arrow">›</span></a></div>';
   appEl.innerHTML =
     navbar('设置', '#/profile') +
     '<main class="page settings-page">' +
+    accountHtml +
     '<div class="sheet-card cells">' +
     '<button class="cell" data-action="settings-clear-cart"><span class="cell-icon" data-icon="cart"></span><span class="cell-name">清空购物车</span><span class="arrow">›</span></button>' +
     '<button class="cell" data-action="settings-clear-cache"><span class="cell-icon" data-icon="trash"></span><span class="cell-name">清除本地缓存</span><span class="arrow">›</span></button>' +
@@ -21,6 +31,21 @@ export function render() {
 }
 
 export const actions = {
+  'settings-save-nickname': async function () {
+    const name = String(editName || '').trim();
+    if (!name) {
+      toast('昵称不能为空');
+      return;
+    }
+    try {
+      const profile = await api.updateProfile({ nickname: name });
+      setUser(Object.assign({}, state.user, { nickname: (profile && profile.nickname) || name }));
+      toast('昵称已保存');
+      render();
+    } catch (err) {
+      toast((err && err.message) || '保存失败');
+    }
+  },
   'settings-clear-cart': async function () {
     const ok = await showModal({ title: '清空购物车', content: '确定要清空本地购物车吗？', confirmText: '清空' });
     if (!ok) return;
@@ -59,3 +84,8 @@ export const actions = {
     });
   },
 };
+
+export function onInput(event) {
+  const t = event.target;
+  if (t && t.id === 'settings-nickname') editName = t.value;
+}
