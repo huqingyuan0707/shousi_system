@@ -13,9 +13,9 @@ export function render() {
         '<div class="store-card-head"><div class="store-name">' + esc(s.fullName || s.name) + '</div>' +
         (active ? '<span class="tag red">当前门店</span>' : '') + '</div>' +
         '<div class="store-slogan">' + esc(s.slogan || '') + '</div>' +
-        '<div class="store-line">📍 ' + esc(s.address) + '</div>' +
-        '<div class="store-line">📞 ' + esc(s.phone) + ' · 营业时间 ' + esc(s.businessHours) + '</div>' +
-        '<div class="store-line">' + (s.supportsDelivery ? '🛵 支持外卖配送（约 ' + s.deliveryEstimateMinutes + ' 分钟）' : '🏪 仅支持到店自取（不支持外卖配送）') +
+        '<div class="store-line"><span class="store-icon" data-icon="location"></span>' + esc(s.address) + '</div>' +
+        '<div class="store-line"><span class="store-icon" data-icon="phone"></span>' + esc(s.phone) + ' · 营业时间 ' + esc(s.businessHours) + '</div>' +
+        '<div class="store-line">' + (s.supportsDelivery ? '<span class="store-icon" data-icon="shop"></span>支持外卖配送（约 ' + s.deliveryEstimateMinutes + ' 分钟）' : '<span class="store-icon" data-icon="shop"></span>仅支持到店自取（不支持外卖配送）') +
         ' · 自取约 ' + s.pickupEstimateMinutes + ' 分钟</div>' +
         (active
           ? '<button class="btn ghost block" disabled>当前已选择</button>'

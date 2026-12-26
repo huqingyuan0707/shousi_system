@@ -120,15 +120,15 @@ export async function render(route) {
   try {
     order = await api.getOrder(orderNo);
   } catch (err) {
-    appEl.innerHTML = navbar('评价', '#/orders') + '<main class="page"><div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">' + esc(err.message || '订单不存在') + '</div><a class="empty-btn" href="#/orders">返回订单列表</a></div></main>';
+    appEl.innerHTML = navbar('评价', '#/orders') + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="receipt"></div><div class="empty-text">' + esc(err.message || '订单不存在') + '</div><a class="empty-btn" href="#/orders">返回订单列表</a></div></main>';
     return;
   }
   if (order.status !== 'COMPLETED') {
-    appEl.innerHTML = navbar('评价', '#/order/' + encodeURIComponent(orderNo)) + '<main class="page"><div class="empty"><div class="empty-icon">🍣</div><div class="empty-text">订单完成后才能评价</div><a class="empty-btn" href="#/order/' + encodeURIComponent(orderNo) + '">返回订单详情</a></div></main>';
+    appEl.innerHTML = navbar('评价', '#/order/' + encodeURIComponent(orderNo)) + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="utensils"></div><div class="empty-text">订单完成后才能评价</div><a class="empty-btn" href="#/order/' + encodeURIComponent(orderNo) + '">返回订单详情</a></div></main>';
     return;
   }
   if (order.reviewed) {
-    appEl.innerHTML = navbar('评价', '#/order/' + encodeURIComponent(orderNo)) + '<main class="page"><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">该订单已评价，感谢你的反馈</div><a class="empty-btn" href="#/order/' + encodeURIComponent(orderNo) + '">查看评价</a></div></main>';
+    appEl.innerHTML = navbar('评价', '#/order/' + encodeURIComponent(orderNo)) + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="check"></div><div class="empty-text">该订单已评价，感谢你的反馈</div><a class="empty-btn" href="#/order/' + encodeURIComponent(orderNo) + '">查看评价</a></div></main>';
     return;
   }
   state.order = order;

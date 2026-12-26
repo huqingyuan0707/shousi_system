@@ -31,7 +31,7 @@ export async function render(route) {
       state.addresses = data.addresses || [];
     } catch (err) {
       appEl.innerHTML = navbar('收货地址', page.selectMode ? '#/checkout' : '#/profile') +
-        '<div class="empty"><div class="empty-icon">📡</div><div class="empty-text">' + esc(err.message || '加载失败') + '</div>' +
+        '<div class="empty"><div class="empty-icon" data-icon="refresh"></div><div class="empty-text">' + esc(err.message || '加载失败') + '</div>' +
         '<button class="empty-btn" data-action="reload">重新加载</button></div>';
       return;
     }
@@ -57,7 +57,7 @@ export async function render(route) {
           );
         })
         .join('')
-    : '<div class="empty"><div class="empty-icon">📍</div><div class="empty-text">还没有收货地址</div>' +
+    : '<div class="empty"><div class="empty-icon" data-icon="location"></div><div class="empty-text">还没有收货地址</div>' +
       '<button class="empty-btn" data-action="address-add">新增地址</button></div>';
 
   appEl.innerHTML =

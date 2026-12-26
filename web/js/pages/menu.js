@@ -216,6 +216,9 @@ export function render() {
           const cartQty = cartLib.countDish(cart, d.id);
           const badge = d.onSale === false ? '' : d.badge ? '<span class="dish-badge-inline">' + esc(d.badge) + '</span>' : '';
           const tags = (d.tags || [])
+            .filter(function (t) {
+              return t !== d.badge;
+            })
             .slice(0, 2)
             .map(function (t) {
               return '<span class="tag">' + esc(t) + '</span>';
@@ -260,7 +263,7 @@ export function render() {
     : '<div class="list-tip">该分类暂无商品</div>';
 
   const cartBadge = amounts.count > 0 ? '<i class="cart-badge">' + amounts.count + '</i>' : '';
-  const barText = amounts.count > 0 ? '去结算' : '购物车是空的';
+  const barText = '去结算';
   const deliveryDisabled = !store.supportsDelivery;
 
   appEl.innerHTML =

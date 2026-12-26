@@ -47,7 +47,7 @@ export async function render() {
   if (!items.length) {
     appEl.innerHTML =
       navbar('确认订单', '#/cart') +
-      '<main class="page"><div class="empty"><div class="empty-icon">🛒</div><div class="empty-text">还没有选择要结算的商品</div>' +
+      '<main class="page"><div class="empty"><div class="empty-icon" data-icon="cart"></div><div class="empty-text">还没有选择要结算的商品</div>' +
       '<a class="empty-btn" href="#/menu">去点餐</a></div></main>';
     return;
   }
@@ -107,7 +107,7 @@ export async function render() {
 
   const channelsHtml = (state.meta.payChannels || [])
     .map(function (c) {
-      const icon = c.id === 'wechat' ? '💚' : '💙';
+      const icon = '<span data-icon="wallet"></span>';
       return (
         '<button class="pay-item ' +
         (state.payChannel === c.id ? 'active' : '') +

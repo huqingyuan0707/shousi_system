@@ -70,7 +70,7 @@ export function render() {
   appEl.innerHTML =
     navbar('搜索', '#/menu') +
     '<main class="page search-page">' +
-    '<div class="search-bar"><span class="search-icon">🔍</span>' +
+    '<div class="search-bar"><span class="search-icon" data-icon="search"></span>' +
     '<input id="search-input" class="search-input" type="search" placeholder="搜索寿司、刺身、卷物…" value="' + esc(keyword) + '" />' +
     (keyword ? '<button class="search-clear" data-action="search-clear">×</button>' : '') +
     '</div>' +

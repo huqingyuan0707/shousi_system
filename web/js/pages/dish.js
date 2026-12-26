@@ -109,6 +109,9 @@ export function render(route) {
     .join('');
 
   const tagsHtml = (dish.tags || [])
+    .filter(function (t) {
+      return t !== dish.badge;
+    })
     .map(function (t) {
       return '<span class="tag">' + esc(t) + '</span>';
     })

@@ -34,9 +34,9 @@ def _profile_payload(db) -> dict:
             "completedCount": sum(1 for o in orders if o.get("status") == ORDER_STATUS["COMPLETED"]),
             "favoriteCount": len(favorites),
         }
-    profile["nickname"] = profile.get("nickname") or "寿司食客"
-    profile["avatar"] = profile.get("avatar") or "🍣"
-    profile["memberLevel"] = profile.get("memberLevel") or "银卡会员"
+    profile["nickname"] = profile.get("nickname") or "食客"
+    profile["avatar"] = profile.get("avatar") or "食"
+    profile["memberLevel"] = profile.get("memberLevel") or "黄金会员"
     profile["points"] = int(profile.get("points") or 0)
     profile["couponCounts"] = coupon_service.summary(db)
     profile["stats"] = stats

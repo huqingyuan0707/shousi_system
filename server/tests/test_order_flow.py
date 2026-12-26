@@ -218,7 +218,7 @@ def test_favorites_and_profile(client):
     assert res.json()["detail"] == "菜品不存在"
 
     profile = client.get("/api/profile").json()
-    assert profile["nickname"] == "寿司食客"
+    assert profile["nickname"] == "食客"
     assert profile["stats"]["favoriteCount"] == 1
     assert profile["couponCounts"] == {"available": 2, "used": 0, "expired": 1}
 

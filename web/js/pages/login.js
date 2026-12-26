@@ -6,11 +6,11 @@ let nickname = '';
 
 export function render(route) {
   const redirect = (route && route.query && route.query.get('redirect')) || '/profile';
-  if (!nickname) nickname = (state.profile && state.profile.nickname) || '寿司食客';
+  if (!nickname) nickname = (state.profile && state.profile.nickname) || '食客';
   appEl.innerHTML =
     navbar('登录', '#/profile') +
     '<main class="page login-page">' +
-    '<div class="login-logo">🍣</div>' +
+    '<div class="login-logo">鮨</div>' +
     '<div class="login-title">欢迎来到 鮨 · 松本</div>' +
     '<div class="login-sub">登录后可同步会员等级、优惠券与订单</div>' +
     '<div class="sheet-card"><label class="form-label">昵称</label>' +
@@ -22,8 +22,8 @@ export function render(route) {
 
 export const actions = {
   'login-submit': function (el) {
-    const name = (nickname || '').trim() || '寿司食客';
-    setUser({ nickname: name, avatar: '🍣' });
+    const name = (nickname || '').trim() || '食客';
+    setUser({ nickname: name, avatar: '食' });
     toast('登录成功');
     const redirect = el.dataset.redirect || '/profile';
     location.hash = '#/' + redirect.replace(/^#?\/?/, '');

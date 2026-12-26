@@ -245,7 +245,7 @@ export async function render(route) {
   } catch (err) {
     appEl.innerHTML =
       navbar('订单详情', '#/orders') +
-      '<main class="page"><div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">' + esc((err && err.message) || '订单不存在') + '</div>' +
+      '<main class="page"><div class="empty"><div class="empty-icon" data-icon="receipt"></div><div class="empty-text">' + esc((err && err.message) || '订单不存在') + '</div>' +
       '<a class="empty-btn" href="#/orders">返回订单列表</a></div></main>';
     return;
   }

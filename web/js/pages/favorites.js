@@ -13,7 +13,7 @@ export async function render() {
     dishes = data.dishes || [];
   } catch (err) {
     appEl.innerHTML = navbar('收藏商品', '#/profile') +
-      '<div class="empty"><div class="empty-icon">📡</div><div class="empty-text">' + esc(err.message || '加载失败') + '</div>' +
+      '<div class="empty"><div class="empty-icon" data-icon="refresh"></div><div class="empty-text">' + esc(err.message || '加载失败') + '</div>' +
       '<button class="empty-btn" data-action="reload">重新加载</button></div>';
     return;
   }

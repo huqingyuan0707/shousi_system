@@ -9,12 +9,12 @@ export function render() {
     navbar('设置', '#/profile') +
     '<main class="page settings-page">' +
     '<div class="sheet-card cells">' +
-    '<button class="cell" data-action="settings-clear-cart"><span class="cell-icon">🛒</span><span class="cell-name">清空购物车</span><span class="arrow">›</span></button>' +
-    '<button class="cell" data-action="settings-clear-cache"><span class="cell-icon">🧹</span><span class="cell-name">清除本地缓存</span><span class="arrow">›</span></button>' +
+    '<button class="cell" data-action="settings-clear-cart"><span class="cell-icon" data-icon="cart"></span><span class="cell-name">清空购物车</span><span class="arrow">›</span></button>' +
+    '<button class="cell" data-action="settings-clear-cache"><span class="cell-icon" data-icon="trash"></span><span class="cell-name">清除本地缓存</span><span class="arrow">›</span></button>' +
     (user
-      ? '<button class="cell" data-action="settings-logout"><span class="cell-icon">🚪</span><span class="cell-name">退出登录</span><span class="arrow">›</span></button>'
+      ? '<button class="cell" data-action="settings-logout"><span class="cell-icon" data-icon="logout"></span><span class="cell-name">退出登录</span><span class="arrow">›</span></button>'
       : '') +
-    '<button class="cell" data-action="settings-about"><span class="cell-icon">ℹ️</span><span class="cell-name">关于</span><span class="arrow">›</span></button>' +
+    '<button class="cell" data-action="settings-about"><span class="cell-icon" data-icon="info"></span><span class="cell-name">关于</span><span class="arrow">›</span></button>' +
     '</div>' +
     '<div class="settings-tip">当前为本地演示版本：购物车、登录态与当前门店保存在本机浏览器，订单 / 地址 / 优惠券由本地后端保存。</div>' +
     '</main>';

@@ -100,11 +100,11 @@ export async function render(route) {
   let body;
   if (loadError) {
     body =
-      '<div class="empty"><div class="empty-icon">📡</div><div class="empty-text">' + esc(loadError) + '</div>' +
+      '<div class="empty"><div class="empty-icon" data-icon="refresh"></div><div class="empty-text">' + esc(loadError) + '</div>' +
       '<button class="empty-btn" data-action="reload">重新加载</button></div>';
   } else if (!orders.length) {
     body =
-      '<div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">暂无' + (filter === 'all' ? '' : esc((ORDER_FILTERS.find((f) => f.id === filter) || {}).name)) + '订单</div>' +
+      '<div class="empty"><div class="empty-icon" data-icon="receipt"></div><div class="empty-text">暂无' + (filter === 'all' ? '' : esc((ORDER_FILTERS.find((f) => f.id === filter) || {}).name)) + '订单</div>' +
       '<a class="empty-btn" href="#/menu">去点餐</a></div>';
   } else {
     body = orders.map(cardHtml).join('');

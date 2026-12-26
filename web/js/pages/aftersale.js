@@ -27,7 +27,7 @@ export async function render(route) {
   try {
     order = await api.getOrder(orderNo);
   } catch (err) {
-    appEl.innerHTML = navbar('申请售后', '#/orders') + '<main class="page"><div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">' + esc(err.message || '订单不存在') + '</div><a class="empty-btn" href="#/orders">返回订单列表</a></div></main>';
+    appEl.innerHTML = navbar('申请售后', '#/orders') + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="receipt"></div><div class="empty-text">' + esc(err.message || '订单不存在') + '</div><a class="empty-btn" href="#/orders">返回订单列表</a></div></main>';
     return;
   }
   state.order = order;
@@ -37,7 +37,7 @@ export async function render(route) {
     return;
   }
   if (!order.paidAt || ['PENDING_PAY', 'CANCELLED', 'CLOSED'].indexOf(order.status) >= 0) {
-    appEl.innerHTML = navbar('申请售后', back) + '<main class="page"><div class="empty"><div class="empty-icon">💬</div><div class="empty-text">当前订单状态不支持申请售后</div><a class="empty-btn" href="' + back + '">返回订单详情</a></div></main>';
+    appEl.innerHTML = navbar('申请售后', back) + '<main class="page"><div class="empty"><div class="empty-icon" data-icon="chat"></div><div class="empty-text">当前订单状态不支持申请售后</div><a class="empty-btn" href="' + back + '">返回订单详情</a></div></main>';
     return;
   }
   const typesHtml = TYPES.map(function (t) {

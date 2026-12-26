@@ -79,7 +79,7 @@ export async function render() {
   if (!rows.length) {
     appEl.innerHTML =
       navbar('购物车', '#/menu') +
-      '<main class="page cart-page"><div class="empty"><div class="empty-icon">🛒</div><div class="empty-text">购物车还是空的</div>' +
+      '<main class="page cart-page"><div class="empty"><div class="empty-icon" data-icon="cart"></div><div class="empty-text">购物车还是空的</div>' +
       '<a class="empty-btn" href="#/menu">去点餐</a></div></main>';
     return;
   }

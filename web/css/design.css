@@ -1,0 +1,359 @@
+/* 设计稿对齐补充样式：在 v2.css 之后加载，只覆盖图标体系、首页顶部、详情页头部与个人中心头部 */
+:root {
+  --bg: #f7f3ec;
+  --card: #ffffff;
+  --ink: #1f1b16;
+  --ink-2: #7a7064;
+  --ink-3: #a79c8e;
+  --accent: #b4452f;
+  --line: #e8e0d4;
+  --accent-soft: #fbede9;
+}
+
+/* ---------- 线性 SVG 图标占位 ---------- */
+[data-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+[data-icon] > .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* 底部 Tab */
+.tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: inherit;
+  filter: none;
+  opacity: 1;
+}
+.tab-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+.tab {
+  color: var(--ink-2);
+}
+.tab.active {
+  color: var(--accent);
+}
+
+/* 导航栏返回按钮 */
+.navbar-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 0;
+}
+.navbar-back .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* ---------- 首页点单 ---------- */
+.menu-page {
+  padding-top: 10px;
+}
+.hero-top {
+  align-items: center;
+}
+.hero-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+}
+.store-switch.hero-sub {
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.hero-top .type-tabs {
+  margin-top: 0;
+  flex: none;
+  background: #f1ebe2;
+}
+.hero-top .type-tab {
+  padding: 7px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.search-entry {
+  border-radius: 24px;
+  padding: 12px 16px;
+  gap: 8px;
+  color: var(--ink-3);
+}
+.search-entry-icon {
+  font-size: 0;
+  color: var(--ink-3);
+}
+.search-entry-icon .icon {
+  width: 17px;
+  height: 17px;
+}
+.notice {
+  background: none;
+  padding: 0;
+  margin: 8px 16px 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.dish-add {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+.dish-add .plus {
+  font-size: 0;
+}
+.dish-add .plus .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+.dish-add.soldout {
+  width: auto;
+  min-width: 48px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+}
+.cart-icon {
+  font-size: 0;
+}
+.cart-icon .icon {
+  width: 26px;
+  height: 26px;
+}
+/* 首页悬浮结算栏：白底、大圆角、轻上阴影、朱红“去结算” */
+.menu-page {
+  padding-bottom: 150px;
+}
+.menu-page .floating-bar {
+  bottom: 72px;
+  width: calc(100% - 28px);
+  max-width: 432px;
+  background: var(--card);
+  color: var(--ink);
+  border-top: none;
+  border-radius: 28px;
+  padding: 8px 8px 8px 16px;
+  box-shadow: 0 -2px 10px rgba(43, 35, 32, 0.06), 0 6px 16px rgba(43, 35, 32, 0.08);
+}
+.menu-page .floating-bar .cart-total {
+  color: var(--ink);
+  font-weight: 600;
+}
+.menu-page .floating-bar .cart-badge {
+  position: static;
+  margin-left: 2px;
+}
+.menu-page .floating-bar .cart-bar-btn {
+  border-radius: 22px;
+  padding: 11px 22px;
+  font-weight: 600;
+}
+.menu-page .floating-bar .cart-bar-btn.disabled {
+  background: #d9d2c9;
+}
+
+/* ---------- 商品详情 ---------- */
+.dish-hero {
+  aspect-ratio: auto;
+  height: 38vh;
+  min-height: 250px;
+  max-height: 420px;
+}
+.hero-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  left: 14px;
+  top: 14px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 0;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(43, 35, 32, 0.1);
+}
+.hero-back .icon {
+  width: 22px;
+  height: 22px;
+}
+.hero-actions {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: flex;
+  gap: 10px;
+}
+.hero-actions .hero-fav,
+.hero-actions .hero-share {
+  position: static;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(43, 35, 32, 0.1);
+  color: var(--ink);
+}
+.hero-actions .hero-fav .icon,
+.hero-actions .hero-share .icon {
+  width: 20px;
+  height: 20px;
+}
+.hero-fav.active {
+  color: var(--accent);
+}
+.hero-fav.active .icon {
+  fill: currentColor;
+}
+.detail-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.detail-price {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.detail-price .price-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.detail-meta {
+  color: var(--ink-3);
+}
+.detail-meta .dish-badge-inline {
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.detail-tags .tag {
+  font-size: 12px;
+  color: var(--ink-2);
+  background: #f3ede4;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+
+/* ---------- 个人中心 ---------- */
+.profile-head .avatar {
+  width: 60px;
+  height: 60px;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.profile-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.head-setting {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.head-setting .icon {
+  width: 22px;
+  height: 22px;
+}
+.cell-icon {
+  font-size: 0;
+  color: var(--ink-2);
+}
+.cell-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+.cell-extra {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.arrow[data-icon] {
+  font-size: 0;
+  color: #c9bfb5;
+}
+.arrow[data-icon] .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- 其他页面的图标占位 ---------- */
+.empty-icon {
+  display: flex;
+  justify-content: center;
+  font-size: 0;
+  color: #c9bfb2;
+}
+.empty-icon .icon {
+  width: 56px;
+  height: 56px;
+  stroke-width: 1.2;
+}
+.search-bar .search-icon {
+  font-size: 0;
+  color: var(--ink-3);
+}
+.search-bar .search-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+.store-line .store-icon {
+  font-size: 0;
+  margin-right: 4px;
+  color: var(--ink-3);
+  vertical-align: -3px;
+}
+.store-line .store-icon .icon {
+  width: 15px;
+  height: 15px;
+}
+.result-icon.success {
+  background: var(--accent);
+}
+.foot-icon {
+  font-size: 0;
+}
+.foot-icon .icon {
+  width: 20px;
+  height: 20px;
+}
