@@ -23,6 +23,7 @@ export const state = {
   pickupContactName: '',
   pickupContactPhone: '',
   payChannel: 'wechat',
+  simulateFailNext: false,
   selectedAddressId: null,
   addresses: [],
   coupons: [],

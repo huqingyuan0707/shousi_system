@@ -1,0 +1,33 @@
+.store-line {
+  display: flex;
+  gap: 16rpx;
+  font-size: 26rpx;
+  color: #5b554f;
+  padding: 6rpx 0;
+}
+
+.store-k {
+  color: #8a857e;
+  flex-shrink: 0;
+  width: 64rpx;
+}
+
+.faq-item {
+  border-bottom: 2rpx solid #f1efeb;
+}
+
+.faq-item:last-child {
+  border-bottom: none;
+}
+
+.faq-q {
+  padding: 24rpx 0;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.faq-a {
+  padding: 0 0 24rpx;
+  font-size: 26rpx;
+  color: #5b554f;
+}

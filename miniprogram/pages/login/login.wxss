@@ -1,0 +1,40 @@
+.login-head {
+  padding: 70rpx 40rpx 30rpx;
+  text-align: center;
+}
+
+.login-avatar {
+  width: 140rpx;
+  height: 140rpx;
+  line-height: 140rpx;
+  margin: 0 auto 20rpx;
+  border-radius: 50%;
+  background: #1f1d1b;
+  font-size: 72rpx;
+}
+
+.login-brand {
+  font-size: 40rpx;
+  font-weight: 800;
+  margin-bottom: 10rpx;
+}
+
+.login-avatar-sm {
+  width: 88rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #f3f1ed;
+  font-size: 44rpx;
+  margin-right: 20rpx;
+}
+
+.login-btn {
+  margin-top: 28rpx;
+}
+
+.login-tip {
+  margin-top: 20rpx;
+  text-align: center;
+}

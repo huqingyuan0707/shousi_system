@@ -1,0 +1,18 @@
+<view class="page stores-page">
+  <view class="notice">切换门店后，商品库存与取餐门店将按新门店计算；购物车中的商品保持不变。</view>
+
+  <view wx:for="{{stores}}" wx:key="id" class="card store-card {{item.current ? 'current' : ''}}" data-id="{{item.id}}" bindtap="onSelectStore">
+    <view class="row-between">
+      <view class="store-name">{{item.fullName}}</view>
+      <view wx:if="{{item.current}}" class="tag tag-red">当前门店</view>
+    </view>
+    <view class="tiny muted store-slogan">{{item.slogan}}</view>
+    <view class="store-line"><text class="store-k">地址</text><text class="flex1">{{item.address}}</text></view>
+    <view class="store-line"><text class="store-k">营业</text><text class="flex1">{{item.businessHours}}</text></view>
+    <view class="store-line"><text class="store-k">电话</text><text class="flex1">{{item.phone}}</text></view>
+    <view class="row-between store-foot">
+      <text class="tag {{item.deliveryTagClass}}">{{item.deliveryTag}}</text>
+      <view class="btn btn-xs btn-outline" data-phone="{{item.phone}}" catchtap="onCall">拨打电话</view>
+    </view>
+  </view>
+</view>

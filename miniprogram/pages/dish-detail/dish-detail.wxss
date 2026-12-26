@@ -1,0 +1,155 @@
+.detail-page {
+  padding-bottom: 160rpx;
+}
+
+.hero {
+  position: relative;
+  width: 100%;
+  height: 520rpx;
+  background: #eceae6;
+}
+
+.hero-img {
+  width: 100%;
+  height: 520rpx;
+  display: block;
+}
+
+.hero-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 180rpx;
+}
+
+.hero-actions {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  display: flex;
+  gap: 12rpx;
+}
+
+.hero-btn {
+  height: 60rpx;
+  line-height: 60rpx;
+  padding: 0 24rpx;
+  border-radius: 30rpx;
+  background: rgba(31, 29, 27, 0.62);
+  color: #ffffff;
+  font-size: 24rpx;
+  border: none;
+  margin: 0;
+}
+
+.hero-btn::after {
+  border: none;
+}
+
+.hero-btn.active {
+  background: #c93a2b;
+}
+
+.hero-share {
+  font-weight: 400;
+}
+
+.hero-soldout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  background: rgba(31, 29, 27, 0.72);
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.detail-name {
+  font-size: 36rpx;
+  font-weight: 800;
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+}
+
+.detail-price {
+  font-size: 36rpx;
+  font-weight: 800;
+  color: #c93a2b;
+  flex-shrink: 0;
+}
+
+.detail-meta {
+  gap: 20rpx;
+  margin-top: 14rpx;
+}
+
+.detail-desc {
+  margin-top: 16rpx;
+  color: #5b554f;
+  font-size: 26rpx;
+}
+
+.detail-tags {
+  margin-top: 16rpx;
+}
+
+.stock-line {
+  margin-top: 14rpx;
+}
+
+.req {
+  display: inline-block;
+  margin-left: 12rpx;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  background: #fdecea;
+  color: #c93a2b;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.opt {
+  display: inline-block;
+  margin-left: 12rpx;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  background: #eceae6;
+  color: #8a857e;
+  font-size: 20rpx;
+  font-weight: 400;
+}
+
+.qty-title {
+  margin-bottom: 4rpx;
+}
+
+.detail-pad {
+  height: 40rpx;
+}
+
+.bar-cart {
+  position: relative;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: #f5f4f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bar-cart-icon {
+  font-size: 40rpx;
+}
+
+.bar-cart-badge {
+  position: absolute;
+  right: -4rpx;
+  top: -4rpx;
+}

@@ -1,0 +1,33 @@
+<view class="page help-page">
+  <!-- 联系商家 -->
+  <view class="card" wx:if="{{store}}">
+    <view class="card-title">联系商家</view>
+    <view class="store-line"><text class="store-k">门店</text><text class="flex1">{{store.fullName}}</text></view>
+    <view class="store-line"><text class="store-k">电话</text><text class="flex1">{{store.phone}}</text></view>
+    <view class="store-line"><text class="store-k">营业</text><text class="flex1">{{store.businessHours}}</text></view>
+    <view class="store-line"><text class="store-k">地址</text><text class="flex1">{{store.address}}</text></view>
+    <view class="btn-row">
+      <view class="btn btn-primary flex1" bindtap="onContact">拨打电话</view>
+      <view class="btn btn-ghost flex1" bindtap="onSwitchStore">切换门店</view>
+    </view>
+  </view>
+
+  <!-- 常见问题 -->
+  <view class="card">
+    <view class="card-title">常见问题</view>
+    <view wx:for="{{faqs}}" wx:key="q" class="faq-item">
+      <view class="faq-q row-between" data-index="{{index}}" bindtap="onFaqTap">
+        <text class="flex1">{{item.q}}</text>
+        <text class="arrow">{{openIndex === index ? '⌃' : '⌄'}}</text>
+      </view>
+      <view wx:if="{{openIndex === index}}" class="faq-a">{{item.a}}</view>
+    </view>
+  </view>
+
+  <view class="card menu-card">
+    <view class="cell" bindtap="onGoOrders">
+      <view class="cell-label"><text class="cell-icon">🧾</text>查看我的订单</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+  </view>
+</view>

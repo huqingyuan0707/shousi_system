@@ -1,0 +1,29 @@
+<view class="page fav-page">
+  <view wx:if="{{list.length === 0}}" class="empty">
+    <view class="empty-icon">⭐</view>
+    <view class="empty-text">还没有收藏的商品</view>
+    <view class="empty-btn" bindtap="onGoMenu">去点餐</view>
+  </view>
+
+  <view wx:else>
+    <view wx:for="{{list}}" wx:key="id" class="card fav-card">
+      <view class="fav-main" data-id="{{item.id}}" bindtap="onDishTap">
+        <view class="fav-thumb-wrap">
+          <image wx:if="{{item.image}}" class="fav-thumb" src="{{item.image}}" mode="aspectFill" />
+          <view wx:else class="fav-thumb fav-fallback">{{item.icon}}</view>
+          <view wx:if="{{item.unavailableText}}" class="soldout-mask">{{item.unavailableText}}</view>
+        </view>
+        <view class="flex1 fav-info">
+          <view class="goods-name">{{item.name}}</view>
+          <view class="tiny muted ellipsis">{{item.desc}}</view>
+          <view class="tiny muted">月售 {{item.sales}} · ⭐ {{item.rating}}</view>
+          <view class="fav-bottom">
+            <text class="price-num">{{item.priceText}}</text>
+            <view class="btn btn-xs btn-primary {{item.unavailable ? 'btn-disabled' : ''}}" data-id="{{item.id}}" catchtap="onAddCart">{{item.unavailableText || '加入购物车'}}</view>
+          </view>
+        </view>
+      </view>
+      <view class="fav-unfav" data-id="{{item.id}}" bindtap="onUnfavorite">取消收藏</view>
+    </view>
+  </view>
+</view>

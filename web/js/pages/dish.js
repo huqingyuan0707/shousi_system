@@ -66,7 +66,8 @@ export function render(route) {
   } catch (e) {
     unitPrice = dish.unitPriceDefault;
   }
-  const priceText = dish.hasExtraPrice && !page.selections.portion ? formatPriceShort(dish.price) : formatPriceShort(unitPrice);
+  const priceText = formatPriceShort(unitPrice);
+  const showFrom = dish.hasExtraPrice && !!missingGroup(dish);
   const max = maxQty(dish);
 
   const groupsHtml = (dish.specGroups || [])
@@ -151,7 +152,7 @@ export function render(route) {
     '</span></div>' +
     '<div class="detail-price">¥' +
     priceText +
-    (dish.hasExtraPrice ? '<span class="price-from"> 起</span>' : '') +
+    (showFrom ? '<span class="price-from"> 起</span>' : '') +
     (dish.stockRemaining != null && dish.stockRemaining <= 10 ? '<span class="stock-tip">仅剩 ' + dish.stockRemaining + ' 份</span>' : '') +
     '</div>' +
     '<div class="detail-desc">' +

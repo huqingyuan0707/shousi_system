@@ -1,0 +1,54 @@
+.fav-page {
+  padding-bottom: 40rpx;
+}
+
+.fav-card {
+  position: relative;
+  padding-bottom: 60rpx;
+}
+
+.fav-main {
+  display: flex;
+}
+
+.fav-thumb-wrap {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+  flex-shrink: 0;
+}
+
+.fav-thumb {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 18rpx;
+  background: #f3f1ed;
+}
+
+.fav-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 68rpx;
+}
+
+.fav-info {
+  margin-left: 20rpx;
+  min-width: 0;
+}
+
+.fav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+}
+
+.fav-unfav {
+  position: absolute;
+  right: 24rpx;
+  bottom: 16rpx;
+  font-size: 22rpx;
+  color: #a39c93;
+  padding: 6rpx 0 6rpx 16rpx;
+}

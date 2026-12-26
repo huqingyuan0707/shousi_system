@@ -1,0 +1,103 @@
+// 优惠券服务：列表（可使用 / 已使用 / 已过期）、可用性校验、核销与退回
+const storage = require('./storage');
+const { COUPONS } = require('../data/menu');
+const { couponEligibility } = require('../utils/pricing');
+
+const USED_KEY = 'shousi:coupons:v1';
+
+function usedMap() {
+  const m = storage.get(USED_KEY, {});
+  return m && typeof m === 'object' ? m : {};
+}
+
+function decorate(coupon, used) {
+  const item = Object.assign({}, coupon);
+  let state = 'available';
+  if (coupon.status === 'expired') state = 'expired';
+  else if (used[coupon.id] && used[coupon.id].used) {
+    state = 'used';
+    item.usedAt = used[coupon.id].usedAt;
+    item.orderNo = used[coupon.id].orderNo;
+  }
+  item.state = state;
+  item.thresholdText = '满 ' + coupon.threshold / 100 + ' 元可用';
+  return item;
+}
+
+function listCoupons(status) {
+  const used = usedMap();
+  const items = COUPONS.map(function (c) {
+    return decorate(c, used);
+  });
+  if (status === 'available' || status === 'used' || status === 'expired') {
+    return items.filter(function (c) {
+      return c.state === status;
+    });
+  }
+  return items;
+}
+
+function summary() {
+  const counts = { available: 0, used: 0, expired: 0 };
+  listCoupons().forEach(function (c) {
+    counts[c.state] = (counts[c.state] || 0) + 1;
+  });
+  return counts;
+}
+
+function getCoupon(couponId) {
+  return (
+    listCoupons().find(function (c) {
+      return c.id === couponId;
+    }) || null
+  );
+}
+
+// 校验优惠券能否用于当前商品，返回券信息，否则抛出原因
+function validateForUse(couponId, cart, goodsAmount) {
+  const coupon = getCoupon(couponId);
+  if (!coupon) throw new Error('优惠券不存在');
+  if (coupon.state === 'expired') throw new Error('优惠券已过期');
+  if (coupon.state === 'used') throw new Error('优惠券已使用');
+  const items = Array.isArray(cart) ? cart : [];
+  const el = couponEligibility(coupon, items);
+  if (!el.usable) {
+    // 与后端文案保持一致：适用范围不符 / 未达门槛
+    if (coupon.scopeCategoryId) {
+      const applicable = items.reduce(function (s, it) {
+        const d = require('./menu-service').getDish(it.dishId);
+        return d && d.categoryId === coupon.scopeCategoryId ? s + it.unitPrice * it.qty : s;
+      }, 0);
+      if (applicable === 0) throw new Error('该优惠券仅限「' + coupon.scope + '」商品使用');
+    }
+    throw new Error('未达到优惠券使用门槛（满 ' + coupon.threshold / 100 + ' 元可用）');
+  }
+  return coupon;
+}
+
+function markUsed(couponId, orderNo, ts) {
+  const used = usedMap();
+  used[couponId] = { used: true, orderNo: orderNo, usedAt: ts };
+  storage.set(USED_KEY, used);
+}
+
+function releaseForOrder(orderNo) {
+  const used = usedMap();
+  let changed = false;
+  Object.keys(used).forEach(function (id) {
+    if (used[id] && used[id].orderNo === orderNo) {
+      delete used[id];
+      changed = true;
+    }
+  });
+  if (changed) storage.set(USED_KEY, used);
+}
+
+module.exports = {
+  listCoupons,
+  summary,
+  getCoupon,
+  validateForUse,
+  markUsed,
+  releaseForOrder
+};

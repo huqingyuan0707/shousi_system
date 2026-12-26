@@ -23,7 +23,7 @@ shousi/
 │   ├── data/menu.js             # 分类与菜品（emoji 图标占位）
 │   ├── utils/                   # pricing / cart / format（纯函数）
 │   ├── services/                # storage / cart-service / address-service / order-service / payment
-│   └── pages/                   # menu / cart / checkout / address / orders / order-detail
+│   └── pages/                   # menu / dish-detail / cart / checkout / pay-result / orders / order-detail / profile / address / coupons / favorites / review / search / stores / aftersale / help / settings / login
 ├── server/                      # FastAPI 后端（同源托管 web/）
 │   ├── app/
 │   │   ├── main.py              # create_app 工厂、CORS、挂载 web/、注册路由
@@ -41,7 +41,7 @@ shousi/
 │   ├── css/
 │   ├── js/                      # api / app / cart / format / store / ui / icons / constants / pages/
 │   └── assets/                  # 菜品图片
-└── tests/                       # 小程序服务层 node:test 用例（44 项）
+└── tests/                       # 小程序服务层 node:test 用例（46 项）
 ```
 
 ## 快速开始
@@ -68,7 +68,7 @@ cd server
 # 后端测试（server 目录，58 项）
 .\.venv\Scripts\python.exe -m pytest -q
 
-# 小程序测试（项目根目录，44 项）
+# 小程序测试（项目根目录，46 项）
 node --test tests
 ```
 
@@ -142,7 +142,7 @@ PENDING_PAY（待付款）
 
 ## 待办与说明
 
-- 小程序端菜品使用 emoji 图标占位，未接入真实图片；无库存与售罄概念。
+- 小程序端菜品图片为本地 assets 占位图，未接入真实图片服务。
 - 未校验营业时间，不支持预约时段、配送范围校验、微信原生地址选择。
-- 无登录与用户体系；无独立商家端/骑手端，履约状态由演示操作或接口驱动。
+- 登录为本地演示登录（昵称即可，无手机号验证码校验）；无独立商家端/骑手端，履约状态由演示操作或接口驱动。
 - 支付为模拟实现，已支付订单不支持自助退款。

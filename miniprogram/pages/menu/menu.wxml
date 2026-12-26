@@ -1,99 +1,104 @@
 <view class="page menu-page">
-  <view class="hero">
-    <view class="hero-title">{{store.name}}</view>
-    <view class="hero-sub">{{store.slogan}}</view>
-    <view class="hero-hours">营业时间 {{store.businessHours}}</view>
+  <view wx:if="{{loading}}" class="loading-box">正在加载菜单…</view>
+
+  <view wx:elif="{{loadError}}" class="error-box">
+    <view class="empty-icon">📡</view>
+    <view class="empty-text">{{loadError}}</view>
+    <view class="retry" bindtap="onRetry">重新加载</view>
   </view>
-  <view class="notice">外卖满 {{minOrderText}} 元起送 · 满 {{freeDeliveryText}} 元免配送费 · 支持到店自提</view>
 
-  <view class="menu-body">
-    <scroll-view scroll-y class="cat-list">
-      <view
-        wx:for="{{categories}}"
-        wx:key="id"
-        class="cat-item {{item.id === activeCategoryId ? 'active' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onSelectCategory"
-      >
-        <text>{{item.name}}</text>
+  <block wx:else>
+    <!-- 门店 + 取餐方式 + 搜索 -->
+    <view class="menu-header">
+      <view class="store-row">
+        <view class="store-main" bindtap="onSwitchStore">
+          <text class="store-name">{{store.fullName}}</text>
+          <text class="store-arrow">▾</text>
+        </view>
+        <view class="store-hours">{{store.businessHours}}</view>
       </view>
-    </scroll-view>
+      <view class="type-row">
+        <view class="type-switch">
+          <view class="type-item {{deliveryType === 'pickup' ? 'active' : ''}}" data-type="pickup" bindtap="onSwitchType">到店自取</view>
+          <view class="type-item {{deliveryType === 'delivery' ? 'active' : ''}}" data-type="delivery" bindtap="onSwitchType">外卖配送</view>
+        </view>
+        <view class="login-tip" wx:if="{{!loggedIn}}" bindtap="onLoginTap">去登录 ›</view>
+      </view>
+      <view class="search-box" bindtap="onSearchTap">
+        <text class="search-icon">🔍</text>
+        <text class="search-placeholder">搜索寿司、刺身、卷物</text>
+      </view>
+      <view class="menu-notice {{noticeError ? 'error' : ''}}">
+        <text class="menu-notice-text">{{notice}}</text>
+        <text wx:if="{{noticeError}}" class="menu-notice-link" bindtap="onSwitchStore">切换门店</text>
+      </view>
+    </view>
 
-    <scroll-view scroll-y class="dish-list">
-      <view wx:for="{{dishes}}" wx:key="id" class="dish-card">
-        <view class="dish-thumb">{{item.icon}}</view>
-        <view class="dish-info">
-          <view class="dish-name">{{item.name}}</view>
-          <view class="dish-desc">{{item.desc}}</view>
-          <view class="dish-bottom">
-            <view class="dish-price">¥{{item.priceText}}<text wx:if="{{item.hasExtra}}" class="price-from"> 起</text></view>
-            <view class="dish-add" data-id="{{item.id}}" bindtap="onTapDishAdd">
-              <text wx:if="{{item.needSpec}}" class="spec-btn">选规格</text>
-              <text wx:else class="plus">+</text>
+    <!-- 左侧分类 + 右侧商品 -->
+    <view class="menu-body">
+      <scroll-view class="cat-list" scroll-y>
+        <view
+          wx:for="{{categories}}"
+          wx:key="id"
+          class="cat-item {{item.id === activeCategoryId ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onCategoryTap"
+        >{{item.name}}</view>
+      </scroll-view>
+
+      <scroll-view class="dish-list" scroll-y>
+        <view wx:if="{{dishes.length === 0}}" class="empty dish-empty">
+          <view class="empty-icon">🍣</view>
+          <view class="empty-text">该分类暂无商品</view>
+        </view>
+        <view wx:for="{{dishes}}" wx:key="id" class="dish-card {{item.unavailable ? 'off' : ''}}" data-id="{{item.id}}" bindtap="onDishTap">
+          <view class="dish-thumb-wrap">
+            <image wx:if="{{item.image}}" class="dish-thumb" src="{{item.image}}" mode="aspectFill" />
+            <view wx:else class="dish-thumb dish-thumb-fallback">{{item.icon}}</view>
+            <view wx:if="{{item.soldOutText}}" class="soldout-mask">{{item.soldOutText}}</view>
+          </view>
+          <view class="dish-info">
+            <view class="dish-name">{{item.name}}</view>
+            <view class="dish-desc ellipsis">{{item.desc}}</view>
+            <view class="dish-meta">
+              <text class="tiny muted">月售 {{item.sales}}</text>
+              <text class="tiny muted"> · ⭐ {{item.rating}}</text>
+            </view>
+            <view class="dish-tags" wx:if="{{item.tags.length}}">
+              <text wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this" class="tag tag-gold">{{t}}</text>
+            </view>
+            <view class="dish-bottom">
+              <text class="price-num">{{item.priceText}}</text>
+              <view class="add-wrap">
+                <text wx:if="{{item.qtyInCart > 0}}" class="pill-badge">{{item.qtyInCart}}</text>
+                <view
+                  wx:if="{{!item.unavailable}}"
+                  class="add-btn"
+                  data-id="{{item.id}}"
+                  catchtap="onAdd"
+                >＋</view>
+                <view wx:else class="add-btn disabled" data-id="{{item.id}}" catchtap="onAdd">＋</view>
+              </view>
             </view>
           </view>
         </view>
-        <view wx:if="{{item.cartQty > 0}}" class="dish-badge">{{item.cartQty}}</view>
-      </view>
-      <view class="list-tip">— 已经到底啦 —</view>
-    </scroll-view>
-  </view>
-
-  <view class="cart-bar">
-    <view class="cart-bar-left" bindtap="onGoCart">
-      <view class="cart-icon">
-        🛒
-        <view wx:if="{{cartCount > 0}}" class="cart-badge">{{cartCount}}</view>
-      </view>
-      <view class="cart-total">¥{{cartTotalText}}</view>
+        <view class="dish-list-pad"></view>
+      </scroll-view>
     </view>
-    <view class="cart-bar-btn {{cartCount > 0 ? '' : 'disabled'}}" bindtap="onGoCart">
-      {{cartCount > 0 ? '去购物车结算' : '购物车是空的'}}
-    </view>
-  </view>
 
-  <!-- 规格选择弹层 -->
-  <view wx:if="{{popupVisible}}" class="mask" bindtap="closeSpecPopup" catchtouchmove="noop">
-    <view class="popup" catchtap="noop">
-      <view class="popup-head">
-        <view class="popup-thumb">{{popupDish.icon}}</view>
-        <view class="popup-title-box">
-          <view class="popup-name">{{popupDish.name}}</view>
-          <view class="popup-desc">{{popupDish.desc}}</view>
+    <!-- 底部悬浮购物车结算栏 -->
+    <view class="cart-bar">
+      <view class="cart-bar-left" bindtap="onCartTap">
+        <view class="cart-icon-wrap">
+          <text class="cart-icon">🛒</text>
+          <text wx:if="{{cartCount > 0}}" class="pill-badge cart-badge">{{cartCount}}</text>
         </view>
-        <view class="popup-close" bindtap="closeSpecPopup">×</view>
-      </view>
-
-      <view wx:for="{{popupGroups}}" wx:for-item="group" wx:key="id" class="spec-group">
-        <view class="spec-group-name">{{group.name}}</view>
-        <view class="spec-options">
-          <view
-            wx:for="{{group.options}}"
-            wx:for-item="opt"
-            wx:key="id"
-            class="spec-option {{opt.selected ? 'selected' : ''}}"
-            data-group-id="{{group.id}}"
-            data-option-id="{{opt.id}}"
-            bindtap="onSelectOption"
-          >
-            {{opt.name}}<text wx:if="{{opt.priceDeltaText}}" class="spec-delta"> {{opt.priceDeltaText}}</text>
-          </view>
+        <view class="cart-bar-info">
+          <view class="cart-total">¥{{cartTotalText}}</view>
+          <view class="cart-tip">{{cartTip}}</view>
         </view>
       </view>
-
-      <view class="popup-qty">
-        <view class="qty-label">数量</view>
-        <view class="stepper">
-          <view class="step-btn {{popupQty <= 1 ? 'disabled' : ''}}" data-delta="-1" bindtap="onPopupQty">−</view>
-          <view class="step-num">{{popupQty}}</view>
-          <view class="step-btn" data-delta="1" bindtap="onPopupQty">+</view>
-        </view>
-      </view>
-
-      <view class="popup-footer">
-        <view class="popup-price">合计 <text class="popup-price-num">¥{{popupPriceText}}</text></view>
-        <view class="popup-confirm" bindtap="onConfirmSpec">加入购物车</view>
-      </view>
+      <view class="cart-bar-btn {{canCheckout ? '' : 'disabled'}}" bindtap="onCheckoutTap">去结算</view>
     </view>
-  </view>
+  </block>
 </view>

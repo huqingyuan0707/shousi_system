@@ -31,7 +31,14 @@ export async function render() {
   } catch (e) {
     // 忽略券加载失败
   }
-  state.addresses = await api.listAddresses().catch(() => state.addresses || []);
+  state.addresses = await api
+    .listAddresses()
+    .then(function (data) {
+      return (data && data.addresses) || [];
+    })
+    .catch(function () {
+      return state.addresses || [];
+    });
   const store = currentStore();
   if (!store.supportsDelivery && state.deliveryType === 'delivery') {
     state.deliveryType = 'pickup';
@@ -147,7 +154,10 @@ export async function render() {
     '<div class="fee-row total"><span>合计</span><span>¥' + formatMoney(amounts.totalAmount) + '</span></div>' +
     (amounts.minOrderShortfall > 0 ? '<div class="min-tip">外卖配送满 ' + formatMoney(state.meta.rules.minOrderAmount) + ' 元起送，还差 ' + formatMoney(amounts.minOrderShortfall) + ' 元</div>' : '') +
     '</div>' +
-    '<div class="sheet-card"><div class="card-title">支付方式<span class="required-hint">必选</span></div>' + channelsHtml + '</div>' +
+    '<div class="sheet-card"><div class="card-title">支付方式<span class="required-hint">必选</span></div>' + channelsHtml +
+    '<div class="demo-box"><div class="demo-title">演示开关</div><div class="demo-actions">' +
+    '<button class="demo-btn ' + (state.simulateFailNext ? 'active' : '') + '" data-action="checkout-toggle-fail">' + (state.simulateFailNext ? '下次支付将模拟失败（点击关闭）' : '模拟下次支付失败') + '</button>' +
+    '</div><div class="demo-tip">用于演示「支付失败 → 重新支付」异常流程，开启后仅本次支付失败。</div></div></div>' +
     '<div class="cart-bottom-space"></div>' +
     '</main>' +
     '<div class="cart-bar submit-bar">' +
@@ -158,8 +168,10 @@ export async function render() {
 }
 
 async function doPay(order) {
+  const simulateFail = !!state.simulateFailNext;
+  state.simulateFailNext = false;
   try {
-    await api.payOrder(order.orderNo, state.payChannel || 'wechat');
+    await api.payOrder(order.orderNo, state.payChannel || 'wechat', simulateFail);
     location.hash = '#/pay-result/' + encodeURIComponent(order.orderNo);
   } catch (err) {
     location.hash = '#/pay-result/' + encodeURIComponent(order.orderNo) + '?fail=1&reason=' + encodeURIComponent((err && err.message) || '支付失败');
@@ -293,6 +305,10 @@ export const actions = {
   'checkout-pay-channel': function (el) {
     if (!el.dataset.id) return;
     state.payChannel = el.dataset.id;
+    render();
+  },
+  'checkout-toggle-fail': function () {
+    state.simulateFailNext = !state.simulateFailNext;
     render();
   },
   'checkout-submit': function () {

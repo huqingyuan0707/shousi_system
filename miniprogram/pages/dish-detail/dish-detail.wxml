@@ -1,0 +1,96 @@
+<view class="page page-with-bar detail-page">
+  <view wx:if="{{loading}}" class="loading-box">正在加载…</view>
+
+  <view wx:elif="{{loadError}}" class="error-box">
+    <view class="empty-icon">🍣</view>
+    <view class="empty-text">{{loadError}}</view>
+    <view class="retry" bindtap="onRetry">重新加载</view>
+  </view>
+
+  <block wx:else>
+    <!-- 商品大图 -->
+    <view class="hero">
+      <image wx:if="{{dish.image}}" class="hero-img" src="{{dish.image}}" mode="aspectFill" />
+      <view wx:else class="hero-img hero-fallback">{{dish.icon}}</view>
+      <view class="hero-actions">
+        <view class="hero-btn {{dish.favorite ? 'active' : ''}}" bindtap="onToggleFavorite">{{dish.favorite ? '★ 已收藏' : '☆ 收藏'}}</view>
+        <button class="hero-btn hero-share" open-type="share">分享</button>
+      </view>
+      <view wx:if="{{unavailableText}}" class="hero-soldout">{{unavailableText}}</view>
+    </view>
+
+    <!-- 基础信息 -->
+    <view class="card">
+      <view class="row-between">
+        <view class="detail-name">{{dish.name}}</view>
+        <view class="detail-price">{{priceText}}</view>
+      </view>
+      <view class="row detail-meta">
+        <text class="small muted">月售 {{dish.sales}}</text>
+        <text class="small muted">评分 ⭐ {{dish.rating}}</text>
+        <text wx:if="{{dish.badge}}" class="tag tag-red">{{dish.badge}}</text>
+      </view>
+      <view class="detail-desc">{{dish.detailDesc}}</view>
+      <view class="detail-tags" wx:if="{{dish.tags.length}}">
+        <text wx:for="{{dish.tags}}" wx:key="*this" class="tag tag-gold">{{item}}</text>
+      </view>
+      <view class="stock-line">
+        <text wx:if="{{dish.onSale !== false}}" class="small muted">当前剩余 {{dish.stockRemaining}} 份</text>
+        <text wx:if="{{dish.stockRemaining > 0 && dish.stockRemaining <= 5}}" class="small price">（库存紧张）</text>
+      </view>
+    </view>
+
+    <!-- 食材介绍 -->
+    <view class="card">
+      <view class="card-title">食材介绍</view>
+      <view class="sub">{{dish.ingredients}}</view>
+    </view>
+
+    <!-- 规格选择 / 备注选择 -->
+    <view class="card" wx:for="{{groups}}" wx:key="id" wx:for-item="group">
+      <view class="card-title">
+        {{group.name}}
+        <text wx:if="{{group.required}}" class="req">必选</text>
+        <text wx:else class="opt">可选</text>
+      </view>
+      <view class="chips">
+        <view
+          wx:for="{{group.options}}"
+          wx:key="id"
+          wx:for-item="opt"
+          class="chip {{opt.selected ? 'active' : ''}}"
+          data-group="{{group.id}}"
+          data-option="{{opt.id}}"
+          bindtap="onOptionTap"
+        >{{opt.name}}{{opt.priceText ? ' ' + opt.priceText : ''}}</view>
+      </view>
+    </view>
+
+    <!-- 数量选择 -->
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <view class="card-title qty-title">数量</view>
+          <view class="tiny muted">每单最多 {{maxQty}} 份</view>
+        </view>
+        <view class="stepper">
+          <view class="step-btn {{qty <= 1 ? 'disabled' : ''}}" data-delta="-1" bindtap="onQtyChange">－</view>
+          <view class="step-num">{{qty}}</view>
+          <view class="step-btn {{qty >= maxQty ? 'disabled' : ''}}" data-delta="1" bindtap="onQtyChange">＋</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="detail-pad"></view>
+
+    <!-- 底部操作栏 -->
+    <view class="footer-bar">
+      <view class="bar-cart" bindtap="onCartTap">
+        <text class="bar-cart-icon">🛒</text>
+        <text wx:if="{{cartCount > 0}}" class="pill-badge bar-cart-badge">{{cartCount}}</text>
+      </view>
+      <view class="btn btn-ghost flex1 {{unavailableText || !specComplete ? 'btn-disabled' : ''}}" bindtap="onAddCart">加入购物车</view>
+      <view class="btn btn-primary flex1 {{unavailableText || !specComplete ? 'btn-disabled' : ''}}" bindtap="onBuyNow">{{unavailableText || '立即下单'}}</view>
+    </view>
+  </block>
+</view>

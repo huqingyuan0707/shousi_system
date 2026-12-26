@@ -1,0 +1,35 @@
+<view class="page settings-page">
+  <view class="card">
+    <view class="card-title">个人信息</view>
+    <view wx:if="{{loggedIn}}">
+      <view class="form-row">
+        <view class="form-label">昵称</view>
+        <input class="form-input" placeholder="请输入昵称" maxlength="20" value="{{nickname}}" bindinput="onNicknameInput" />
+      </view>
+      <view class="btn btn-primary btn-block save-btn" bindtap="onSaveNickname">保存昵称</view>
+    </view>
+    <view wx:else>
+      <view class="muted">未登录，登录后可同步收藏与订单信息</view>
+      <view class="btn btn-primary btn-block save-btn" bindtap="onGoLogin">去登录</view>
+    </view>
+  </view>
+
+  <view class="card menu-card">
+    <view class="cell" bindtap="onGoAddress">
+      <view class="cell-label"><text class="cell-icon">📍</text>收货地址管理</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onClearCart">
+      <view class="cell-label"><text class="cell-icon">🛒</text>清空购物车</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onAbout">
+      <view class="cell-label"><text class="cell-icon">ℹ️</text>关于小程序</view>
+      <view class="cell-value"><text>v2.0.0</text><text class="arrow">›</text></view>
+    </view>
+  </view>
+
+  <view class="logout-wrap" wx:if="{{loggedIn}}">
+    <view class="btn btn-ghost btn-block" bindtap="onLogout">退出登录</view>
+  </view>
+</view>

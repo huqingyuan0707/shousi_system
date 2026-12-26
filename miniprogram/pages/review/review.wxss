@@ -1,0 +1,120 @@
+.review-page {
+  padding-bottom: 180rpx;
+}
+
+.req {
+  display: inline-block;
+  margin-left: 10rpx;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  background: #fdecea;
+  color: #c93a2b;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.star-row {
+  display: flex;
+  gap: 18rpx;
+}
+
+.star-row.small {
+  gap: 12rpx;
+}
+
+.star {
+  font-size: 64rpx;
+  color: #ddd8d0;
+  line-height: 1;
+}
+
+.star-row.small .star {
+  font-size: 44rpx;
+}
+
+.star.on {
+  color: #d99a1e;
+}
+
+.rating-tip {
+  margin-top: 12rpx;
+}
+
+.sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 0;
+}
+
+.sub-label {
+  font-size: 26rpx;
+  color: #3f3a35;
+  width: 200rpx;
+}
+
+.content-count {
+  text-align: right;
+  margin-top: 8rpx;
+}
+
+.upload-title {
+  margin-top: 24rpx;
+}
+
+.upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.upload-item {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+.upload-img {
+  width: 160rpx;
+  height: 160rpx;
+  background: #f3f1ed;
+}
+
+.upload-del {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 36rpx;
+  text-align: center;
+  background: rgba(31, 29, 27, 0.66);
+  color: #ffffff;
+  font-size: 28rpx;
+  border-bottom-left-radius: 16rpx;
+}
+
+.upload-add {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 16rpx;
+  border: 2rpx dashed #d9d5cf;
+  color: #b6b0a8;
+  font-size: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.anonymous-row {
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid #f1efeb;
+}
+
+.review-pad {
+  height: 40rpx;
+}

@@ -1,28 +1,40 @@
 {
   "pages": [
     "pages/menu/menu",
-    "pages/cart/cart",
     "pages/orders/orders",
+    "pages/profile/profile",
+    "pages/dish-detail/dish-detail",
+    "pages/cart/cart",
     "pages/checkout/checkout",
+    "pages/pay-result/pay-result",
     "pages/order-detail/order-detail",
-    "pages/address/address"
+    "pages/address/address",
+    "pages/coupons/coupons",
+    "pages/review/review",
+    "pages/favorites/favorites",
+    "pages/search/search",
+    "pages/stores/stores",
+    "pages/aftersale/aftersale",
+    "pages/help/help",
+    "pages/settings/settings",
+    "pages/login/login"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#1f2937",
-    "navigationBarTitleText": "元气寿司",
+    "navigationBarBackgroundColor": "#1f1d1b",
+    "navigationBarTitleText": "鮨 · 松本",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#f5f6f8",
+    "backgroundColor": "#f5f4f1",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#8a8f99",
-    "selectedColor": "#ff6a00",
+    "color": "#8a857e",
+    "selectedColor": "#c93a2b",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
       { "pagePath": "pages/menu/menu", "text": "点餐" },
-      { "pagePath": "pages/cart/cart", "text": "购物车" },
-      { "pagePath": "pages/orders/orders", "text": "订单" }
+      { "pagePath": "pages/orders/orders", "text": "订单" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
     ]
   },
   "style": "v2",

@@ -1,0 +1,32 @@
+.store-card.current {
+  border: 2rpx solid #c93a2b;
+}
+
+.store-name {
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.store-slogan {
+  margin: 8rpx 0 12rpx;
+}
+
+.store-line {
+  display: flex;
+  gap: 16rpx;
+  font-size: 26rpx;
+  color: #5b554f;
+  padding: 6rpx 0;
+}
+
+.store-k {
+  color: #8a857e;
+  flex-shrink: 0;
+  width: 64rpx;
+}
+
+.store-foot {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid #f1efeb;
+}

@@ -1,0 +1,107 @@
+<view class="page page-with-bar review-page">
+  <view wx:if="{{loading}}" class="loading-box">正在加载…</view>
+  <view wx:elif="{{loadError}}" class="error-box">
+    <view class="empty-icon">🧾</view>
+    <view class="empty-text">{{loadError}}</view>
+    <view class="retry" bindtap="onRetry">重新加载</view>
+  </view>
+
+  <block wx:else>
+    <view class="notice" wx:if="{{!eligible}}">
+      <text>{{ineligibleTip}}</text>
+    </view>
+
+    <!-- 商品列表 -->
+    <view class="card">
+      <view class="card-title">评价商品</view>
+      <view wx:for="{{order.items}}" wx:key="key" class="goods-item">
+        <view class="goods-thumb">
+          <image wx:if="{{item.image}}" class="goods-thumb-img" src="{{item.image}}" mode="aspectFill" />
+          <text wx:else>{{item.icon}}</text>
+        </view>
+        <view class="goods-main">
+          <view class="goods-name">{{item.name}}</view>
+          <view class="goods-spec">{{item.specText}}</view>
+        </view>
+        <view class="goods-right">
+          <view class="goods-price">{{item.subtotalText}}</view>
+          <view class="goods-qty">× {{item.qty}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 总体星级 -->
+    <view class="card">
+      <view class="card-title">总体星级<text class="req">必选</text></view>
+      <view class="star-row">
+        <view
+          wx:for="{{ratingStars}}"
+          wx:key="value"
+          class="star {{item.on ? 'on' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="onRatingTap"
+        >★</view>
+      </view>
+      <view class="tiny muted rating-tip">{{rating ? '已选 ' + rating + ' 星' : '点击星星打分'}}</view>
+    </view>
+
+    <!-- 分项评分 -->
+    <view class="card">
+      <view class="card-title">分项评分</view>
+      <view class="sub-row">
+        <text class="sub-label">口味</text>
+        <view class="star-row small">
+          <view wx:for="{{tasteStars}}" wx:key="value" class="star {{item.on ? 'on' : ''}}" data-field="taste" data-value="{{item.value}}" bindtap="onSubTap">★</view>
+        </view>
+      </view>
+      <view class="sub-row">
+        <text class="sub-label">包装</text>
+        <view class="star-row small">
+          <view wx:for="{{packagingStars}}" wx:key="value" class="star {{item.on ? 'on' : ''}}" data-field="packaging" data-value="{{item.value}}" bindtap="onSubTap">★</view>
+        </view>
+      </view>
+      <view class="sub-row">
+        <text class="sub-label">{{serviceLabel}}</text>
+        <view class="star-row small">
+          <view wx:for="{{serviceStars}}" wx:key="value" class="star {{item.on ? 'on' : ''}}" data-field="service" data-value="{{item.value}}" bindtap="onSubTap">★</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 评价文本 + 图片上传 + 匿名 -->
+    <view class="card">
+      <view class="card-title">文字评价</view>
+      <textarea
+        class="form-textarea"
+        placeholder="说说菜品口味、分量、包装或服务体验吧（选填，最多 300 字）"
+        maxlength="300"
+        value="{{content}}"
+        bindinput="onContentInput"
+      ></textarea>
+      <view class="tiny muted content-count">{{contentCount}}/300</view>
+
+      <view class="card-title upload-title">上传图片（最多 3 张）</view>
+      <view class="upload-row">
+        <view wx:for="{{images}}" wx:key="*this" class="upload-item">
+          <image class="upload-img" src="{{item}}" mode="aspectFill" />
+          <view class="upload-del" data-index="{{index}}" bindtap="onRemoveImage">×</view>
+        </view>
+        <view wx:if="{{images.length < 3}}" class="upload-add" bindtap="onChooseImage">＋</view>
+      </view>
+
+      <view class="row-between anonymous-row">
+        <view>
+          <view class="small bold">匿名评价</view>
+          <view class="tiny muted">开启后其他用户看不到您的昵称</view>
+        </view>
+        <switch checked="{{anonymous}}" color="#c93a2b" bindchange="onAnonymousChange" />
+      </view>
+    </view>
+
+    <view class="review-pad"></view>
+
+    <view class="footer-bar">
+      <view class="btn btn-primary flex1 {{eligible && rating && !submitting ? '' : 'btn-disabled'}}" bindtap="onSubmit">{{submitting ? '提交中…' : '提交评价'}}</view>
+    </view>
+  </block>
+</view>

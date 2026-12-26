@@ -1,0 +1,66 @@
+<view class="page page-with-bar aftersale-page">
+  <view wx:if="{{loading}}" class="loading-box">正在加载订单…</view>
+  <view wx:elif="{{loadError}}" class="error-box">
+    <view class="empty-icon">🧾</view>
+    <view class="empty-text">{{loadError}}</view>
+    <view class="retry" bindtap="onRetry">重新加载</view>
+  </view>
+
+  <block wx:else>
+    <!-- 订单概要 -->
+    <view class="card">
+      <view class="card-title">订单概要</view>
+      <view wx:for="{{order.items}}" wx:key="key" class="goods-item">
+        <view class="goods-thumb goods-thumb-sm">
+          <image wx:if="{{item.image}}" class="goods-thumb-img" src="{{item.image}}" mode="aspectFill" style="width:96rpx;height:96rpx;" />
+          <text wx:else>{{item.icon}}</text>
+        </view>
+        <view class="goods-main">
+          <view class="goods-name">{{item.name}}</view>
+          <view class="goods-spec">{{item.specText}}</view>
+        </view>
+        <view class="goods-right">
+          <view class="goods-price">¥{{item.subtotalText}}</view>
+          <view class="goods-qty">× {{item.qty}}</view>
+        </view>
+      </view>
+      <view class="amount-row total">
+        <text>实付金额</text>
+        <text class="total-num">¥{{order.totalAmountText}}</text>
+      </view>
+      <view class="tiny muted">订单编号：{{order.orderNo}}</view>
+    </view>
+
+    <!-- 已申请售后：展示进度，禁止重复申请 -->
+    <view class="card" wx:if="{{existing}}">
+      <view class="card-title">售后进度</view>
+      <view class="amount-row"><text>售后类型</text><text>{{existing.type}}</text></view>
+      <view class="amount-row"><text>申请原因</text><text class="flex1 reason-text">{{existing.reason}}</text></view>
+      <view class="amount-row"><text>申请时间</text><text>{{existing.appliedText}}</text></view>
+      <view class="amount-row"><text>处理进度</text><text class="price">{{existing.statusText}}</text></view>
+    </view>
+
+    <!-- 不可申请 -->
+    <view class="notice error" wx:elif="{{ineligibleTip}}">{{ineligibleTip}}</view>
+
+    <!-- 申请表单 -->
+    <block wx:else>
+      <view class="card">
+        <view class="card-title">售后类型</view>
+        <view class="chips">
+          <view wx:for="{{types}}" wx:key="*this" class="chip {{index === typeIndex ? 'active' : ''}}" data-index="{{index}}" bindtap="onTypeTap">{{item}}</view>
+        </view>
+      </view>
+      <view class="card">
+        <view class="card-title">售后原因</view>
+        <textarea class="reason-input" placeholder="请描述遇到的问题，例如：鱼生不新鲜、包装破损、漏发商品…" maxlength="200" value="{{reason}}" bindinput="onReasonInput" />
+        <view class="tiny muted reason-count">{{reasonCount}} / 200</view>
+      </view>
+      <view class="notice">提交后商家将进行审核，审核通过后按所选类型处理；审核中请勿重复申请。</view>
+    </block>
+  </block>
+
+  <view class="footer-bar" wx:if="{{!loading && !loadError && !existing && !ineligibleTip}}">
+    <view class="btn btn-primary flex1 {{submitting ? 'btn-disabled' : ''}}" bindtap="onSubmit">{{submitting ? '提交中…' : '提交售后申请'}}</view>
+  </view>
+</view>

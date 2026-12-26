@@ -2,44 +2,44 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const pricing = require('../miniprogram/utils/pricing');
-const { getDishById } = require('../miniprogram/data/menu');
+const { getDishById } = require('../miniprogram/utils/pricing');
 
 test('calcUnitPrice：无规格菜品取基础价', () => {
-  const dish = getDishById('s3'); // 鹅肝握寿司 3800
-  assert.equal(pricing.calcUnitPrice(dish, []), 3800);
+  const dish = getDishById('ebi'); // 鲜虾寿司 3200
+  assert.equal(pricing.calcUnitPrice(dish, []), 3200);
 });
 
-test('calcUnitPrice：未传规格时取各组第一个选项', () => {
-  const s1 = getDishById('s1'); // 三文鱼厚切寿司 2800
-  assert.equal(pricing.calcUnitPrice(s1, []), 2800);
-  const a1 = getDishById('a1'); // 三文鱼刺身 5800
-  assert.equal(pricing.calcUnitPrice(a1, []), 5800);
+test('calcUnitPrice：未传规格时取各组默认选项，无 defaultOptionId 时取第一个', () => {
+  const salmon = getDishById('salmon-sashimi'); // 三文鱼刺身 5800（portion 无 defaultOptionId → p5）
+  assert.equal(pricing.calcUnitPrice(salmon, []), 5800);
+  const otoro = getDishById('otoro'); // 大腹默认 p2（+3800），基础价 3800 → 7600
+  assert.equal(pricing.calcUnitPrice(otoro, []), 7600);
 });
 
 test('calcUnitPrice：加价规格累加到基础价', () => {
-  const s1 = getDishById('s1');
-  const price = pricing.calcUnitPrice(s1, [
-    { groupId: 'portion', optionId: 'plus' },
-    { groupId: 'wasabi', optionId: 'none' }
+  const salmon = getDishById('salmon-sashimi');
+  const price = pricing.calcUnitPrice(salmon, [
+    { groupId: 'portion', optionId: 'p8' },
+    { groupId: 'note', optionId: 'no-soy' }
   ]);
-  assert.equal(price, 2800 + 900);
+  assert.equal(price, 5800 + 1800);
 });
 
 test('calcUnitPrice：不存在的规格选项抛错', () => {
-  const s1 = getDishById('s1');
+  const salmon = getDishById('salmon-sashimi');
   assert.throws(
-    () => pricing.calcUnitPrice(s1, [{ groupId: 'portion', optionId: 'not-exist' }]),
+    () => pricing.calcUnitPrice(salmon, [{ groupId: 'portion', optionId: 'not-exist' }]),
     /规格选项不存在/
   );
 });
 
 test('needsSpecSelection / hasExtraPrice', () => {
-  const s1 = getDishById('s1');
-  const s3 = getDishById('s3');
-  assert.equal(pricing.needsSpecSelection(s1), true);
-  assert.equal(pricing.needsSpecSelection(s3), false);
-  assert.equal(pricing.hasExtraPrice(s1), true);
-  assert.equal(pricing.hasExtraPrice(s3), false);
+  const salmon = getDishById('salmon-sashimi');
+  const ebi = getDishById('ebi');
+  assert.equal(pricing.needsSpecSelection(salmon), true);
+  assert.equal(pricing.needsSpecSelection(ebi), false);
+  assert.equal(pricing.hasExtraPrice(salmon), true);
+  assert.equal(pricing.hasExtraPrice(ebi), false);
 });
 
 test('calcOrderAmounts：空购物车不可结算', () => {

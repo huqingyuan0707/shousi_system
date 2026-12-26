@@ -1,44 +1,26 @@
-// 订单服务：下单、支付、取消、超时关闭、状态流转
+// 订单服务（本地存储版，与 server/app/services/order_service.py 规则保持一致）
+// 状态机：待付款 → 待接单 → 制作中 → 待取餐 / 配送中 → 已完成；另有已取消 / 超时关闭
 const storage = require('./storage');
-const { RULES, STORE } = require('../config/rules');
+const rules = require('../config/rules');
+const {
+  RULES,
+  STORES,
+  ORDER_STATUS,
+  STATUS_TEXT,
+  REFUND_STATUS_TEXT,
+  DELIVERY_TYPE,
+  TRANSITIONS,
+  FILTER_STATUS,
+  statusText
+} = rules;
 const { calcOrderAmounts } = require('../utils/pricing');
 const payment = require('./payment');
 const addressService = require('./address-service');
+const menuService = require('./menu-service');
+const couponService = require('./coupon-service');
 
 const ORDERS_KEY = 'shousi:orders:v1';
-
-const ORDER_STATUS = {
-  PENDING_PAY: 'PENDING_PAY',
-  PAID: 'PAID',
-  DELIVERING: 'DELIVERING',
-  COMPLETED: 'COMPLETED',
-  CANCELLED: 'CANCELLED',
-  CLOSED: 'CLOSED'
-};
-
-const STATUS_TEXT = {
-  PENDING_PAY: '待支付',
-  PAID: '已支付 · 制作中',
-  DELIVERING: '配送中',
-  COMPLETED: '已完成',
-  CANCELLED: '已取消',
-  CLOSED: '超时关闭'
-};
-
-const DELIVERY_TYPE = { DELIVERY: 'delivery', PICKUP: 'pickup' };
-
-// 订单状态机：仅允许以下流转
-// PENDING_PAY -> PAID / CANCELLED / CLOSED
-// PAID -> DELIVERING（仅配送单） / COMPLETED
-// DELIVERING -> COMPLETED
-const TRANSITIONS = {
-  PENDING_PAY: ['PAID', 'CANCELLED', 'CLOSED'],
-  PAID: ['DELIVERING', 'COMPLETED'],
-  DELIVERING: ['COMPLETED'],
-  COMPLETED: [],
-  CANCELLED: [],
-  CLOSED: []
-};
+const PHONE_RE = /^1[3-9]\d{9}$/;
 
 function nowMs(now) {
   if (now === undefined || now === null) return Date.now();
@@ -66,13 +48,7 @@ function pad(n) {
 function genOrderNo(ts, existing) {
   const d = new Date(ts);
   const base =
-    'SS' +
-    d.getFullYear() +
-    pad(d.getMonth() + 1) +
-    pad(d.getDate()) +
-    pad(d.getHours()) +
-    pad(d.getMinutes()) +
-    pad(d.getSeconds());
+    'SS' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
   for (let i = 0; i < 20; i++) {
     const no = base + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
     if (!existing.some(function (o) { return o.orderNo === no; })) return no;
@@ -80,26 +56,48 @@ function genOrderNo(ts, existing) {
   return base + String(Date.now() % 10000).padStart(4, '0');
 }
 
-// 待支付订单超过支付时限则关闭
+function genPickupCode(orders) {
+  const used = {};
+  orders.forEach(function (o) {
+    if (o.pickupCode && [ORDER_STATUS.COMPLETED, ORDER_STATUS.CANCELLED, ORDER_STATUS.CLOSED].indexOf(o.status) < 0) {
+      used[o.pickupCode] = true;
+    }
+  });
+  for (let i = 0; i < 30; i++) {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    if (!used[code]) return code;
+  }
+  return String(1000 + Math.floor(Math.random() * 9000));
+}
+
+function present(order) {
+  if (!order) return null;
+  const out = Object.assign({}, order);
+  out.statusText = statusText(order);
+  out.refundStatus = order.refundStatus || 'none';
+  out.refundStatusText = REFUND_STATUS_TEXT[out.refundStatus] || '';
+  return out;
+}
+
+// 待支付订单超过支付时限则关闭（退回优惠券；库存按未关闭订单实时计算，自动回补）
 function expireIfNeeded(order, ts) {
   if (order.status === ORDER_STATUS.PENDING_PAY && ts >= order.payDeadline) {
-    return Object.assign({}, order, {
-      status: ORDER_STATUS.CLOSED,
-      closedAt: ts,
-      updatedAt: ts
-    });
+    return Object.assign({}, order, { status: ORDER_STATUS.CLOSED, closedAt: ts, updatedAt: ts });
   }
   return order;
 }
 
-// 读取前统一清理超时未支付订单，返回最新列表（按创建时间倒序）
+// 读取前统一清理超时未支付订单，返回按创建时间倒序的列表
 function refreshExpired(now) {
   const ts = nowMs(now);
   const list = loadOrdersRaw();
   let changed = false;
   const next = list.map(function (o) {
     const n = expireIfNeeded(o, ts);
-    if (n !== o) changed = true;
+    if (n !== o) {
+      changed = true;
+      couponService.releaseForOrder(o.orderNo);
+    }
     return n;
   });
   if (changed) saveOrders(next);
@@ -108,59 +106,122 @@ function refreshExpired(now) {
   });
 }
 
-function listOrders(now) {
-  return refreshExpired(now);
+function matchFilter(order, filterId) {
+  const statuses = FILTER_STATUS[filterId || 'all'];
+  if (!statuses) return true;
+  return statuses.indexOf(order.status) >= 0;
+}
+
+function listOrders(now, filterId) {
+  return refreshExpired(now)
+    .filter(function (o) {
+      return matchFilter(o, filterId || 'all');
+    })
+    .map(present);
 }
 
 function getOrder(orderNo, now) {
-  return (
-    refreshExpired(now).find(function (o) {
-      return o.orderNo === orderNo;
-    }) || null
-  );
+  const found = refreshExpired(now).find(function (o) {
+    return o.orderNo === orderNo;
+  });
+  return present(found || null);
 }
 
-// 创建订单：重新计算金额，不信任外部传入金额；返回待支付订单
+function resolveStore(storeId) {
+  if (!storeId) return STORES[0];
+  const store = STORES.find(function (s) {
+    return s.id === storeId;
+  });
+  if (!store) throw new Error('门店不存在');
+  return store;
+}
+
+function normalizeContact(contact) {
+  const c = contact && typeof contact === 'object' ? contact : {};
+  const name = String(c.name == null ? '' : c.name).trim().slice(0, 20) || '食客';
+  const phone = String(c.phone || '').trim();
+  if (phone && !PHONE_RE.test(phone)) throw new Error('请填写正确的 11 位联系手机号');
+  return { name: name, phone: phone };
+}
+
+// 库存校验：同一菜品多规格合并累计，不得超过剩余库存
+function validateStock(cart) {
+  const totalByDish = {};
+  cart.forEach(function (it) {
+    totalByDish[it.dishId] = (totalByDish[it.dishId] || 0) + (it.qty || 0);
+  });
+  Object.keys(totalByDish).forEach(function (dishId) {
+    const dish = menuService.getDish(dishId);
+    if (!dish) throw new Error('菜品不存在');
+    if (dish.onSale === false) throw new Error('商品「' + dish.name + '」已下架');
+    const remain = dish.stockRemaining == null ? 0 : dish.stockRemaining;
+    const total = totalByDish[dishId];
+    if (remain <= 0) throw new Error('商品「' + dish.name + '」已售罄');
+    if (total > remain) throw new Error('「' + dish.name + '」库存不足，仅剩 ' + remain + ' 份');
+  });
+}
+
+// 创建订单：校验库存/门店/取餐信息/优惠券，重新计算金额，返回待支付订单
 function createOrder(params) {
   const p = params || {};
   const ts = nowMs(p.now);
   const cart = Array.isArray(p.cart) ? p.cart : [];
   if (!cart.length) throw new Error('购物车为空，请先选择菜品');
 
-  const deliveryType =
-    p.deliveryType === DELIVERY_TYPE.PICKUP ? DELIVERY_TYPE.PICKUP : DELIVERY_TYPE.DELIVERY;
+  const deliveryType = p.deliveryType === DELIVERY_TYPE.PICKUP ? DELIVERY_TYPE.PICKUP : DELIVERY_TYPE.DELIVERY;
+  const store = resolveStore(p.storeId);
+  if (deliveryType === DELIVERY_TYPE.DELIVERY && !store.supportsDelivery) {
+    throw new Error('当前门店不支持配送，请切换门店或选择到店自取');
+  }
 
-  const amounts = calcOrderAmounts(cart, deliveryType);
-  if (!amounts.canCheckout) {
-    if (amounts.minOrderShortfall > 0) {
+  let address = null;
+  let contact = null;
+  let pickupTime = null;
+  let deliveryTime = null;
+  if (deliveryType === DELIVERY_TYPE.DELIVERY) {
+    address = addressService.normalizeAddress(p.address);
+    deliveryTime = String(p.deliveryTime || '尽快送达').trim().slice(0, 30) || '尽快送达';
+  } else {
+    contact = normalizeContact(p.contact);
+    pickupTime = String(p.pickupTime || '').trim().slice(0, 30);
+    if (!pickupTime) throw new Error('请选择取餐时间');
+  }
+
+  validateStock(cart);
+
+  const baseAmounts = calcOrderAmounts(cart, deliveryType);
+  if (!baseAmounts.canCheckout) {
+    if (baseAmounts.minOrderShortfall > 0) {
       throw new Error(
-        '外卖配送满 ' +
-          RULES.minOrderAmount / 100 +
-          ' 元起送，还差 ' +
-          amounts.minOrderShortfall / 100 +
-          ' 元'
+        '外卖配送满 ' + RULES.minOrderAmount / 100 + ' 元起送，还差 ' + baseAmounts.minOrderShortfall / 100 + ' 元'
       );
     }
     throw new Error('购物车为空，请先选择菜品');
   }
 
-  let address = null;
-  if (deliveryType === DELIVERY_TYPE.DELIVERY) {
-    address = addressService.normalizeAddress(p.address);
+  let coupon = null;
+  if (p.couponId) {
+    coupon = couponService.validateForUse(p.couponId, cart, baseAmounts.goodsAmount);
   }
+  const amounts = calcOrderAmounts(cart, deliveryType, coupon);
 
   const remark = String(p.remark == null ? '' : p.remark).trim().slice(0, 100);
+  const estimateMinutes =
+    deliveryType === DELIVERY_TYPE.PICKUP ? store.pickupEstimateMinutes : store.deliveryEstimateMinutes;
   const list = loadOrdersRaw();
 
   const order = {
     orderNo: genOrderNo(ts, list),
     status: ORDER_STATUS.PENDING_PAY,
     deliveryType: deliveryType,
+    storeId: store.id,
+    storeName: store.fullName,
     items: cart.map(function (it) {
       return {
         key: it.key || it.dishId + '|' + (it.specText || ''),
         dishId: it.dishId,
         name: it.name,
+        image: it.image || '',
         icon: it.icon || '🍣',
         specText: it.specText || '默认规格',
         selections: it.selections || [],
@@ -173,30 +234,49 @@ function createOrder(params) {
     goodsAmount: amounts.goodsAmount,
     packingFee: amounts.packingFee,
     deliveryFee: amounts.deliveryFee,
+    couponId: coupon ? coupon.id : null,
+    couponTitle: coupon ? coupon.title : null,
+    couponDiscount: amounts.couponDiscount,
     totalAmount: amounts.totalAmount,
     address: address,
+    contact: contact,
     pickupStore:
       deliveryType === DELIVERY_TYPE.PICKUP
-        ? { name: STORE.name, address: STORE.address, phone: STORE.phone }
+        ? { id: store.id, name: store.fullName, address: store.address, phone: store.phone, businessHours: store.businessHours }
         : null,
+    pickupCode: null,
+    pickupTime: pickupTime,
+    deliveryTime: deliveryTime,
     remark: remark,
     createdAt: ts,
+    estimatedAt: ts + estimateMinutes * 60 * 1000,
     payDeadline: ts + RULES.payTimeoutMinutes * 60 * 1000,
     paidAt: null,
-    payChannel: null,
-    transactionId: null,
+    acceptedAt: null,
+    pickupReadyAt: null,
+    deliveringAt: null,
+    completedAt: null,
     cancelledAt: null,
     closedAt: null,
-    completedAt: null,
+    refundedAt: null,
+    payChannel: null,
+    transactionId: null,
+    cancelReason: null,
+    cancelledBy: null,
+    refundStatus: 'none',
+    reviewed: false,
+    review: null,
+    afterSale: null,
     updatedAt: ts
   };
 
   list.unshift(order);
   saveOrders(list);
-  return order;
+  if (coupon) couponService.markUsed(coupon.id, order.orderNo, ts);
+  return present(order);
 }
 
-// 支付订单：幂等（已支付直接返回）；取消/超时关闭的订单不可支付
+// 支付订单：幂等；支付成功进入「待接单」，自取订单生成取餐码；simulateFail 用于演示支付失败
 async function payOrder(orderNo, options) {
   const opts = options || {};
   const ts = nowMs(opts.now);
@@ -208,23 +288,28 @@ async function payOrder(orderNo, options) {
   const order = list[idx];
 
   if (
-    order.status === ORDER_STATUS.PAID ||
-    order.status === ORDER_STATUS.DELIVERING ||
-    order.status === ORDER_STATUS.COMPLETED
+    [
+      ORDER_STATUS.PENDING_ACCEPT,
+      ORDER_STATUS.MAKING,
+      ORDER_STATUS.WAITING_PICKUP,
+      ORDER_STATUS.DELIVERING,
+      ORDER_STATUS.COMPLETED,
+      'PAID'
+    ].indexOf(order.status) >= 0
   ) {
-    return order; // 幂等：不重复扣款
+    return present(order); // 幂等：不重复扣款
   }
   if (order.status === ORDER_STATUS.CANCELLED) throw new Error('订单已取消，无法支付');
   if (order.status === ORDER_STATUS.CLOSED) throw new Error('订单已超时关闭，请重新下单');
   if (order.status !== ORDER_STATUS.PENDING_PAY) throw new Error('当前订单状态不可支付');
 
-  const result = await payment.pay(order);
+  const result = await payment.pay(order, { channel: opts.channel, simulateFail: !!opts.simulateFail });
   if (!result || !result.success) {
     throw new Error((result && result.message) || '支付失败，请重试');
   }
 
   // 支付期间订单可能已被取消/超时关闭，重新读取最新状态
-  const latestList = loadOrdersRaw();
+  const latestList = refreshExpired(opts.now === undefined && opts.payTime === undefined ? Date.now() : ts);
   const latestIdx = latestList.findIndex(function (o) {
     return o.orderNo === orderNo;
   });
@@ -236,19 +321,22 @@ async function payOrder(orderNo, options) {
 
   const payTs = opts.payTime !== undefined ? nowMs(opts.payTime) : opts.now !== undefined ? ts : Date.now();
   const paid = Object.assign({}, latest, {
-    status: ORDER_STATUS.PAID,
+    status: ORDER_STATUS.PENDING_ACCEPT,
     paidAt: payTs,
-    payChannel: result.channel || 'mock',
+    payChannel: result.channel || 'wechat',
     transactionId: result.transactionId || '',
     updatedAt: payTs
   });
+  if (paid.deliveryType === DELIVERY_TYPE.PICKUP && !paid.pickupCode) {
+    paid.pickupCode = genPickupCode(latestList);
+  }
   latestList[latestIdx] = paid;
   saveOrders(latestList);
-  return paid;
+  return present(paid);
 }
 
-// 取消订单：仅待支付可取消；重复取消幂等返回
-function cancelOrder(orderNo, now) {
+// 取消订单：待付款 / 待接单可取消；重复取消幂等；已支付订单模拟原路退款并退回优惠券
+function cancelOrder(orderNo, now, reason) {
   const ts = nowMs(now);
   const list = refreshExpired(ts);
   const idx = list.findIndex(function (o) {
@@ -256,22 +344,61 @@ function cancelOrder(orderNo, now) {
   });
   if (idx < 0) throw new Error('订单不存在');
   const order = list[idx];
-  if (order.status === ORDER_STATUS.CANCELLED) return order;
+  if (order.status === ORDER_STATUS.CANCELLED) return present(order);
   if (order.status === ORDER_STATUS.CLOSED) throw new Error('订单已超时关闭');
-  if (order.status !== ORDER_STATUS.PENDING_PAY) throw new Error('订单已支付，无法取消');
+  if (order.status === ORDER_STATUS.COMPLETED) throw new Error('订单已完成，无法取消');
+  if (order.status !== ORDER_STATUS.PENDING_PAY && order.status !== ORDER_STATUS.PENDING_ACCEPT) {
+    throw new Error('商家已接单，无法取消，请联系商家');
+  }
 
+  const wasPaid = order.status === ORDER_STATUS.PENDING_ACCEPT || !!order.paidAt;
   const next = Object.assign({}, order, {
     status: ORDER_STATUS.CANCELLED,
     cancelledAt: ts,
+    cancelledBy: 'user',
+    cancelReason: String(reason || '').trim().slice(0, 50) || '用户取消',
+    updatedAt: ts
+  });
+  if (wasPaid) {
+    next.refundStatus = 'refunded';
+    next.refundedAt = ts;
+  }
+  list[idx] = next;
+  saveOrders(list);
+  couponService.releaseForOrder(orderNo);
+  return present(next);
+}
+
+// 商家拒单：仅待接单可拒单；必须填写拒单原因；模拟退款并退回优惠券
+function rejectOrder(orderNo, reason, now) {
+  const ts = nowMs(now);
+  const text = String(reason || '').trim().slice(0, 50);
+  if (!text) throw new Error('请填写拒单原因');
+  const list = refreshExpired(ts);
+  const idx = list.findIndex(function (o) {
+    return o.orderNo === orderNo;
+  });
+  if (idx < 0) throw new Error('订单不存在');
+  const order = list[idx];
+  if (order.status === ORDER_STATUS.CANCELLED) return present(order);
+  if (order.status !== ORDER_STATUS.PENDING_ACCEPT) throw new Error('仅待接单订单可以拒单');
+  const next = Object.assign({}, order, {
+    status: ORDER_STATUS.CANCELLED,
+    cancelledAt: ts,
+    cancelledBy: 'merchant',
+    cancelReason: text,
+    refundStatus: 'refunded',
+    refundedAt: ts,
     updatedAt: ts
   });
   list[idx] = next;
   saveOrders(list);
-  return next;
+  couponService.releaseForOrder(orderNo);
+  return present(next);
 }
 
-// 通用状态流转（供商家端/骑手端或后端回调复用，小程序用户端不直接调用）
-function transitionOrder(orderNo, toStatus, now) {
+// 通用状态流转（商家接单、出餐、骑手取餐、确认收货等；小程序端用于演示按钮）
+function transitionOrder(orderNo, toStatus, now, reason) {
   const ts = nowMs(now);
   const list = refreshExpired(ts);
   const idx = list.findIndex(function (o) {
@@ -279,27 +406,129 @@ function transitionOrder(orderNo, toStatus, now) {
   });
   if (idx < 0) throw new Error('订单不存在');
   const order = list[idx];
-  if (order.status === toStatus) return order;
+  if (order.status === toStatus) return present(order);
   if (!Object.prototype.hasOwnProperty.call(TRANSITIONS, toStatus)) {
     throw new Error('未知的订单状态：' + toStatus);
   }
   if (toStatus === ORDER_STATUS.DELIVERING && order.deliveryType !== DELIVERY_TYPE.DELIVERY) {
     throw new Error('自提订单无需配送');
   }
+  if (toStatus === ORDER_STATUS.WAITING_PICKUP && order.deliveryType !== DELIVERY_TYPE.PICKUP) {
+    throw new Error('外卖订单请选择配送中');
+  }
   if (!canTransition(order.status, toStatus)) {
     throw new Error(
-      '订单状态不可由「' +
-        (STATUS_TEXT[order.status] || order.status) +
-        '」变更为「' +
-        (STATUS_TEXT[toStatus] || toStatus) +
-        '」'
+      '订单状态不可由「' + statusText(order) + '」变更为「' + (STATUS_TEXT[toStatus] || toStatus) + '」'
     );
   }
   const next = Object.assign({}, order, { status: toStatus, updatedAt: ts });
-  if (toStatus === ORDER_STATUS.COMPLETED) next.completedAt = ts;
+  if (toStatus === ORDER_STATUS.MAKING) next.acceptedAt = ts;
+  else if (toStatus === ORDER_STATUS.WAITING_PICKUP) next.pickupReadyAt = ts;
+  else if (toStatus === ORDER_STATUS.DELIVERING) next.deliveringAt = ts;
+  else if (toStatus === ORDER_STATUS.COMPLETED) next.completedAt = ts;
+  else if (toStatus === ORDER_STATUS.CANCELLED) {
+    next.cancelledAt = ts;
+    next.cancelledBy = 'merchant';
+    next.cancelReason = String(reason || '').trim().slice(0, 50) || '商家拒单';
+    if (order.status === ORDER_STATUS.PENDING_ACCEPT) {
+      next.refundStatus = 'refunded';
+      next.refundedAt = ts;
+    }
+  } else if (toStatus === ORDER_STATUS.CLOSED) next.closedAt = ts;
+
   list[idx] = next;
   saveOrders(list);
-  return next;
+  if (toStatus === ORDER_STATUS.CANCELLED || toStatus === ORDER_STATUS.CLOSED) {
+    couponService.releaseForOrder(orderNo);
+  }
+  return present(next);
+}
+
+function score(value, name, required, fallback) {
+  if (value === undefined || value === null || value === '') {
+    if (required) throw new Error('请选择' + name);
+    return fallback;
+  }
+  const n = Number(value);
+  if (!(n >= 1 && n <= 5)) throw new Error(name + '需为 1-5 星');
+  return Math.floor(n);
+}
+
+// 订单评价：仅已完成且未评价订单可提交；图片最多 3 张
+function reviewOrder(orderNo, params, now) {
+  const p = params || {};
+  const ts = nowMs(now);
+  const rating = score(p.rating, '总体评分', true);
+  const taste = score(p.taste, '口味评分', false, rating);
+  const packaging = score(p.packaging, '包装评分', false, rating);
+  const service = score(p.service, '服务评分', false, rating);
+  const content = String(p.content || '').trim().slice(0, 300);
+  const images = Array.isArray(p.images)
+    ? p.images
+        .filter(function (i) {
+          return typeof i === 'string' && i.trim();
+        })
+        .slice(0, 3)
+    : [];
+
+  const list = loadOrdersRaw();
+  const idx = list.findIndex(function (o) {
+    return o.orderNo === orderNo;
+  });
+  if (idx < 0) throw new Error('订单不存在');
+  const order = list[idx];
+  if (order.status !== ORDER_STATUS.COMPLETED) throw new Error('订单完成后才能评价');
+  if (order.reviewed) throw new Error('该订单已评价');
+  const review = {
+    rating: rating,
+    taste: taste,
+    packaging: packaging,
+    service: service,
+    content: content,
+    images: images,
+    anonymous: !!p.anonymous,
+    createdAt: ts
+  };
+  const next = Object.assign({}, order, { reviewed: true, review: review, updatedAt: ts });
+  list[idx] = next;
+  saveOrders(list);
+  return present(next);
+}
+
+// 申请售后：已支付且未取消/关闭的订单可申请；审核中禁止重复申请
+function applyAfterSale(orderNo, params, now) {
+  const p = params || {};
+  const ts = nowMs(now);
+  const saleType = String(p.type || '仅退款').trim().slice(0, 20);
+  const reason = String(p.reason || '').trim().slice(0, 200);
+  if (!reason) throw new Error('请填写售后原因');
+  const list = loadOrdersRaw();
+  const idx = list.findIndex(function (o) {
+    return o.orderNo === orderNo;
+  });
+  if (idx < 0) throw new Error('订单不存在');
+  const order = list[idx];
+  if (
+    [ORDER_STATUS.PENDING_PAY, ORDER_STATUS.CANCELLED, ORDER_STATUS.CLOSED].indexOf(order.status) >= 0
+  ) {
+    throw new Error('当前订单状态不支持申请售后');
+  }
+  if (order.afterSale) {
+    if (order.afterSale.status === 'pending') throw new Error('售后审核中，请勿重复申请');
+    throw new Error('该订单已申请过售后');
+  }
+  const afterSale = {
+    id: 'as' + ts,
+    type: saleType,
+    reason: reason,
+    status: 'pending',
+    progressText: '商家审核中',
+    appliedAt: ts
+  };
+  const next = Object.assign({}, order, { afterSale: afterSale, updatedAt: ts });
+  list[idx] = next;
+  saveOrders(list);
+  return present(next);
 }
 
 module.exports = {
@@ -307,11 +536,15 @@ module.exports = {
   STATUS_TEXT,
   DELIVERY_TYPE,
   TRANSITIONS,
+  ORDER_FILTERS: rules.ORDER_FILTERS,
   canTransition,
   listOrders,
   getOrder,
   createOrder,
   payOrder,
   cancelOrder,
-  transitionOrder
+  rejectOrder,
+  transitionOrder,
+  reviewOrder,
+  applyAfterSale
 };

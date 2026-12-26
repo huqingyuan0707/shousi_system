@@ -4,84 +4,84 @@ const assert = require('node:assert/strict');
 const { resetStorage } = require('./helpers/mock-wx');
 const cartUtil = require('../miniprogram/utils/cart');
 const cartService = require('../miniprogram/services/cart-service');
-const { getDishById } = require('../miniprogram/data/menu');
+const { getDishById } = require('../miniprogram/utils/pricing');
 
 beforeEach(() => resetStorage());
 
 test('createCartItem：补齐默认规格并按规格计价', () => {
-  const s1 = getDishById('s1');
-  const item = cartUtil.createCartItem(s1, [], 1);
-  assert.equal(item.key, 's1#portion:std|wasabi:normal');
-  assert.equal(item.unitPrice, 2800);
-  assert.equal(item.specText, '标准 2 贯 / 标配山葵');
+  const salmon = getDishById('salmon-sashimi'); // 三文鱼刺身，默认 5 片 / 少山葵，5800
+  const item = cartUtil.createCartItem(salmon, [], 1);
+  assert.equal(item.key, 'salmon-sashimi#portion:p5|note:less-wasabi');
+  assert.equal(item.unitPrice, 5800);
+  assert.equal(item.specText, '5 片 / 少山葵');
   assert.equal(item.qty, 1);
 });
 
 test('createCartItem：按所选规格计价并生成规格文本', () => {
-  const s1 = getDishById('s1');
+  const salmon = getDishById('salmon-sashimi');
   const item = cartUtil.createCartItem(
-    s1,
+    salmon,
     [
-      { groupId: 'portion', optionId: 'plus' },
-      { groupId: 'wasabi', optionId: 'none' }
+      { groupId: 'portion', optionId: 'p8' },
+      { groupId: 'note', optionId: 'no-soy' }
     ],
     2
   );
-  assert.equal(item.key, 's1#portion:plus|wasabi:none');
-  assert.equal(item.unitPrice, 3700);
-  assert.equal(item.specText, '加量 3 贯 / 不要山葵');
+  assert.equal(item.key, 'salmon-sashimi#portion:p8|note:no-soy');
+  assert.equal(item.unitPrice, 7600);
+  assert.equal(item.specText, '8 片 / 不要酱油');
   assert.equal(item.qty, 2);
 });
 
 test('createCartItem：无规格菜单项 key 即菜品 id', () => {
-  const s3 = getDishById('s3');
-  const item = cartUtil.createCartItem(s3, [], 1);
-  assert.equal(item.key, 's3');
+  const ebi = getDishById('ebi'); // 鲜虾寿司，无规格组，3200
+  const item = cartUtil.createCartItem(ebi, [], 1);
+  assert.equal(item.key, 'ebi');
   assert.equal(item.specText, '默认规格');
 });
 
 test('createCartItem：不存在的规格选项抛错', () => {
-  const s1 = getDishById('s1');
+  const salmon = getDishById('salmon-sashimi');
   assert.throws(
-    () => cartUtil.createCartItem(s1, [{ groupId: 'portion', optionId: 'nope' }], 1),
+    () => cartUtil.createCartItem(salmon, [{ groupId: 'portion', optionId: 'nope' }], 1),
     /规格选项不存在/
   );
 });
 
 test('createCartItem：数量限制在 1 ~ maxQtyPerItem', () => {
-  const s3 = getDishById('s3');
-  assert.equal(cartUtil.createCartItem(s3, [], 0).qty, 1);
-  assert.equal(cartUtil.createCartItem(s3, [], -5).qty, 1);
-  assert.equal(cartUtil.createCartItem(s3, [], 999).qty, 99);
+  const ebi = getDishById('ebi');
+  assert.equal(cartUtil.createCartItem(ebi, [], 0).qty, 1);
+  assert.equal(cartUtil.createCartItem(ebi, [], -5).qty, 1);
+  assert.equal(cartUtil.createCartItem(ebi, [], 999).qty, 99);
 });
 
 test('addItem：同菜品同规格合并数量，不同规格拆分为两条', () => {
-  const s1 = getDishById('s1');
-  const a = cartUtil.createCartItem(s1, [], 1);
-  const b = cartUtil.createCartItem(s1, [{ groupId: 'portion', optionId: 'plus' }], 1);
+  const salmon = getDishById('salmon-sashimi');
+  const a = cartUtil.createCartItem(salmon, [], 1);
+  const b = cartUtil.createCartItem(salmon, [{ groupId: 'portion', optionId: 'p8' }], 1);
   let cart = cartUtil.addItem([], a);
-  cart = cartUtil.addItem(cart, cartUtil.createCartItem(s1, [], 2));
+  cart = cartUtil.addItem(cart, cartUtil.createCartItem(salmon, [], 2));
   assert.equal(cart.length, 1);
   assert.equal(cart[0].qty, 3);
 
   cart = cartUtil.addItem(cart, b);
   assert.equal(cart.length, 2);
-  assert.equal(cartUtil.countDish(cart, 's1'), 4);
+  assert.equal(cartUtil.countDish(cart, 'salmon-sashimi'), 4);
 });
 
 test('addItem：合并后不超过单品数量上限', () => {
-  const s3 = getDishById('s3');
-  let cart = cartUtil.addItem([], cartUtil.createCartItem(s3, [], 95));
-  cart = cartUtil.addItem(cart, cartUtil.createCartItem(s3, [], 10));
+  const ebi = getDishById('ebi');
+  let cart = cartUtil.addItem([], cartUtil.createCartItem(ebi, [], 95));
+  cart = cartUtil.addItem(cart, cartUtil.createCartItem(ebi, [], 10));
   assert.equal(cart[0].qty, 99);
 });
 
 test('setQty / updateQty / removeItem / 统计', () => {
-  const s1 = getDishById('s1');
-  const s3 = getDishById('s3');
+  const salmon = getDishById('salmon-sashimi');
+  const ebi = getDishById('ebi');
   let cart = [
-    cartUtil.createCartItem(s1, [], 1),
-    cartUtil.createCartItem(s3, [], 2)
+    cartUtil.createCartItem(salmon, [], 1),
+    cartUtil.createCartItem(ebi, [], 2)
   ];
   assert.equal(cartUtil.countQty(cart), 3);
 
@@ -90,17 +90,17 @@ test('setQty / updateQty / removeItem / 统计', () => {
 
   cart = cartUtil.updateQty(cart, cart[0].key, -2);
   assert.equal(cart.length, 1);
-  assert.equal(cart[0].dishId, 's3');
+  assert.equal(cart[0].dishId, 'ebi');
 
   assert.equal(cartUtil.updateQty(cart, 'not-exist', 1).length, 1);
-  assert.equal(cartUtil.removeItem(cart, 's3').length, 0);
-  assert.equal(cartUtil.setQty(cart, 's3', 0).length, 0);
+  assert.equal(cartUtil.removeItem(cart, 'ebi').length, 0);
+  assert.equal(cartUtil.setQty(cart, 'ebi', 0).length, 0);
 });
 
 test('cart-service：持久化增删改与清空', () => {
-  const s1 = getDishById('s1');
-  cartService.addToCart(s1, [], 1);
-  cartService.addToCart(s1, [], 2);
+  const salmon = getDishById('salmon-sashimi');
+  cartService.addToCart(salmon, [], 1);
+  cartService.addToCart(salmon, [], 2);
   let cart = cartService.loadCart();
   assert.equal(cart.length, 1);
   assert.equal(cart[0].qty, 3);
@@ -114,7 +114,7 @@ test('cart-service：持久化增删改与清空', () => {
   cartService.removeItem(cart[0].key);
   assert.equal(cartService.loadCart().length, 0);
 
-  cartService.addToCart(s1, [], 1);
+  cartService.addToCart(salmon, [], 1);
   cartService.clearCart();
   assert.equal(cartService.loadCart().length, 0);
 });

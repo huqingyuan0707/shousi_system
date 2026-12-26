@@ -1,0 +1,84 @@
+<view class="page profile-page">
+  <!-- 用户信息 -->
+  <view class="profile-head" bindtap="onUserTap">
+    <view class="avatar">{{avatar}}</view>
+    <view class="flex1">
+      <view class="nickname">{{nickname}}</view>
+      <view class="level">{{memberLevel}}</view>
+    </view>
+    <text class="head-arrow">›</text>
+  </view>
+
+  <!-- 资产 -->
+  <view class="card assets">
+    <view class="asset" bindtap="onGoCoupons">
+      <view class="asset-num">{{couponCount}}</view>
+      <view class="asset-label">优惠券</view>
+    </view>
+    <view class="asset">
+      <view class="asset-num">{{points}}</view>
+      <view class="asset-label">积分</view>
+    </view>
+    <view class="asset" bindtap="onGoFavorites">
+      <view class="asset-num">{{favoriteCount}}</view>
+      <view class="asset-label">收藏</view>
+    </view>
+  </view>
+
+  <!-- 我的订单 -->
+  <view class="card">
+    <view class="row-between" data-filter="all" bindtap="onGoOrders">
+      <view class="card-title my-order-title">我的订单</view>
+      <view class="cell-value">全部订单<text class="arrow"> ›</text></view>
+    </view>
+    <view class="order-quick">
+      <view class="quick-item" data-filter="pending" bindtap="onGoOrders">
+        <view class="quick-icon">💰</view>
+        <view class="quick-text">待付款</view>
+        <view wx:if="{{orderCounts.pending > 0}}" class="pill-badge quick-badge">{{orderCounts.pending}}</view>
+      </view>
+      <view class="quick-item" data-filter="awaiting" bindtap="onGoOrders">
+        <view class="quick-icon">🍣</view>
+        <view class="quick-text">待取餐</view>
+        <view wx:if="{{orderCounts.awaiting > 0}}" class="pill-badge quick-badge">{{orderCounts.awaiting}}</view>
+      </view>
+      <view class="quick-item" data-filter="delivering" bindtap="onGoOrders">
+        <view class="quick-icon">🛵</view>
+        <view class="quick-text">配送中</view>
+        <view wx:if="{{orderCounts.delivering > 0}}" class="pill-badge quick-badge">{{orderCounts.delivering}}</view>
+      </view>
+      <view class="quick-item" data-filter="done" bindtap="onGoOrders">
+        <view class="quick-icon">✅</view>
+        <view class="quick-text">已完成</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 常用功能 -->
+  <view class="card menu-card">
+    <view class="cell" bindtap="onGoAddress">
+      <view class="cell-label"><text class="cell-icon">📍</text>收货地址</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onGoCoupons">
+      <view class="cell-label"><text class="cell-icon">🎟️</text>优惠券</view>
+      <view class="cell-value"><text>{{couponCount}} 张可用</text><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onGoFavorites">
+      <view class="cell-label"><text class="cell-icon">⭐</text>收藏商品</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onContact">
+      <view class="cell-label"><text class="cell-icon">📞</text>联系商家</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onHelp">
+      <view class="cell-label"><text class="cell-icon">❓</text>帮助与客服</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+    <view class="cell" bindtap="onSettings">
+      <view class="cell-label"><text class="cell-icon">⚙️</text>设置</view>
+      <view class="cell-value"><text class="arrow">›</text></view>
+    </view>
+  </view>
+</view>

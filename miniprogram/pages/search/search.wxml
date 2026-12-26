@@ -1,0 +1,59 @@
+<view class="page search-page">
+  <view class="search-bar">
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+      <input class="search-input" placeholder="搜索寿司、刺身、手卷" value="{{keyword}}" focus="{{true}}" confirm-type="search" bindinput="onInput" bindconfirm="onSearchTap" />
+    </view>
+    <view class="search-btn" bindtap="onSearchTap">搜索</view>
+  </view>
+
+  <!-- 未搜索：热门词 + 历史 -->
+  <block wx:if="{{!searched}}">
+    <view class="card">
+      <view class="card-title">热门搜索</view>
+      <view class="chips">
+        <view wx:for="{{hotKeywords}}" wx:key="*this" class="chip" data-kw="{{item}}" bindtap="onKeywordTap">{{item}}</view>
+      </view>
+    </view>
+    <view class="card" wx:if="{{history.length}}">
+      <view class="row-between">
+        <view class="card-title history-title">搜索历史</view>
+        <view class="tiny muted" bindtap="onClearHistory">清空</view>
+      </view>
+      <view class="chips">
+        <view wx:for="{{history}}" wx:key="*this" class="chip" data-kw="{{item}}" bindtap="onKeywordTap">{{item}}</view>
+      </view>
+    </view>
+    <view class="notice">按名称、描述、标签或分类搜索，例如“三文鱼”“手卷”</view>
+  </block>
+
+  <!-- 无结果 -->
+  <view wx:elif="{{results.length === 0}}" class="empty">
+    <view class="empty-icon">🔍</view>
+    <view class="empty-text">没有找到相关商品，换个关键词试试</view>
+    <view class="empty-btn" bindtap="onGoMenu">去点餐</view>
+  </view>
+
+  <!-- 结果列表 -->
+  <view wx:else class="result-list">
+    <view class="result-tip muted">“{{keyword}}” 相关商品 {{results.length}} 件</view>
+    <view wx:for="{{results}}" wx:key="id" class="card fav-card">
+      <view class="fav-main" data-id="{{item.id}}" bindtap="onDishTap">
+        <view class="fav-thumb-wrap">
+          <image wx:if="{{item.image}}" class="fav-thumb" src="{{item.image}}" mode="aspectFill" />
+          <view wx:else class="fav-thumb fav-fallback">{{item.icon}}</view>
+          <view wx:if="{{item.unavailableText}}" class="soldout-mask">{{item.unavailableText}}</view>
+        </view>
+        <view class="flex1 fav-info">
+          <view class="goods-name">{{item.name}}</view>
+          <view class="tiny muted ellipsis">{{item.desc}}</view>
+          <view class="tiny muted">月售 {{item.sales}} · ⭐ {{item.rating}}</view>
+          <view class="fav-bottom">
+            <text class="price-num">{{item.priceText}}</text>
+            <view class="btn btn-xs btn-primary {{item.unavailable ? 'btn-disabled' : ''}}" data-id="{{item.id}}" catchtap="onAddCart">{{item.unavailableText || '加入购物车'}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

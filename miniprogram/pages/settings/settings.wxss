@@ -1,0 +1,7 @@
+.save-btn {
+  margin-top: 24rpx;
+}
+
+.logout-wrap {
+  margin: 40rpx 24rpx 0;
+}

@@ -1,13 +1,13 @@
-// 购物车纯函数：条目按「菜品 + 规格组合」合并
+// 购物车纯函数：条目按「菜品 + 规格组合」合并；条目带 checked 勾选态（默认勾选）
 const { RULES } = require('../config/rules');
-const { calcUnitPrice } = require('./pricing');
+const { calcUnitPrice, defaultOptionId } = require('./pricing');
 
 function clampQty(qty) {
   const n = Math.floor(Number(qty) || 0);
   return Math.max(1, Math.min(RULES.maxQtyPerItem, n));
 }
 
-// 规整规格选择：每个规格组补齐选项（默认取第一个）；忽略不属于该菜品的脏入参
+// 规整规格选择：每个规格组补齐选项（默认取 defaultOptionId）；忽略不属于该菜品的脏入参
 function normalizeSelections(dish, selections) {
   const input = Array.isArray(selections) ? selections : [];
   const result = [];
@@ -17,7 +17,7 @@ function normalizeSelections(dish, selections) {
     const picked = input.find(function (s) {
       return s.groupId === group.id;
     });
-    const optionId = picked ? picked.optionId : opts[0].id;
+    const optionId = picked ? picked.optionId : defaultOptionId(group);
     const opt = opts.find(function (o) {
       return o.id === optionId;
     });
@@ -58,11 +58,13 @@ function createCartItem(dish, selections, qty) {
     key: buildKey(dish.id, normalized),
     dishId: dish.id,
     name: dish.name,
+    image: dish.image || '',
     icon: dish.icon || '🍣',
     selections: normalized,
     specText: buildSpecText(normalized),
     unitPrice: unitPrice,
-    qty: clampQty(qty == null ? 1 : qty)
+    qty: clampQty(qty == null ? 1 : qty),
+    checked: true
   };
 }
 
@@ -77,14 +79,16 @@ function addItem(cart, item) {
   if (idx >= 0) {
     list[idx] = Object.assign({}, list[idx], {
       name: item.name,
+      image: item.image,
       icon: item.icon,
       specText: item.specText,
       selections: item.selections,
       unitPrice: item.unitPrice,
-      qty: Math.min(RULES.maxQtyPerItem, list[idx].qty + item.qty)
+      qty: Math.min(RULES.maxQtyPerItem, list[idx].qty + item.qty),
+      checked: list[idx].checked !== false
     });
   } else {
-    list.push(Object.assign({}, item, { qty: clampQty(item.qty) }));
+    list.push(Object.assign({ checked: true }, item, { qty: clampQty(item.qty) }));
   }
   return list;
 }
@@ -92,6 +96,16 @@ function addItem(cart, item) {
 function removeItem(cart, key) {
   return (cart || []).filter(function (i) {
     return i.key !== key;
+  });
+}
+
+function removeItems(cart, keys) {
+  const set = {};
+  (keys || []).forEach(function (k) {
+    set[k] = true;
+  });
+  return (cart || []).filter(function (i) {
+    return !set[i.key];
   });
 }
 
@@ -113,6 +127,20 @@ function updateQty(cart, key, delta) {
   return setQty(cart, key, cur.qty + delta);
 }
 
+function setChecked(cart, key, checked) {
+  return (cart || []).map(function (i) {
+    if (i.key !== key) return i;
+    return Object.assign({}, i, { checked: !!checked });
+  });
+}
+
+function setAllChecked(cart, checked, validKeys) {
+  return (cart || []).map(function (i) {
+    if (validKeys && !validKeys[i.key]) return i;
+    return Object.assign({}, i, { checked: !!checked });
+  });
+}
+
 function countQty(cart) {
   return (cart || []).reduce(function (s, i) {
     return s + (i.qty || 0);
@@ -129,14 +157,25 @@ function countDish(cart, dishId) {
     }, 0);
 }
 
+function checkedItems(cart) {
+  return (cart || []).filter(function (i) {
+    return i.checked !== false;
+  });
+}
+
 module.exports = {
   createCartItem,
   addItem,
   removeItem,
+  removeItems,
   setQty,
   updateQty,
+  setChecked,
+  setAllChecked,
   countQty,
   countDish,
+  checkedItems,
   buildKey,
-  normalizeSelections
+  normalizeSelections,
+  buildSpecText
 };

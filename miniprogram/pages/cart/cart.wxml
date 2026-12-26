@@ -1,45 +1,126 @@
-<view class="page cart-page">
-  <view wx:if="{{empty}}" class="empty">
-    <view class="empty-icon">🍣</view>
+<view class="page page-with-bar cart-page">
+  <!-- 标题 + 管理入口 -->
+  <view class="cart-head">
+    <view class="cart-title">购物车<text wx:if="{{items.length}}" class="cart-count">（{{items.length}}）</text></view>
+    <view class="cart-manage" wx:if="{{items.length}}" bindtap="onToggleManage">{{manageMode ? '完成' : '管理'}}</view>
+  </view>
+
+  <view class="notice" wx:if="{{!deliverySupported}}">
+    <text>当前门店不支持配送，请切换门店或选择到店自取</text>
+  </view>
+
+  <!-- 空状态 -->
+  <view wx:if="{{items.length === 0}}" class="empty">
+    <view class="empty-icon">🛒</view>
     <view class="empty-text">购物车还是空的</view>
     <view class="empty-btn" bindtap="onGoMenu">去点餐</view>
   </view>
 
   <block wx:else>
-    <view class="cart-head">
-      <text class="cart-head-title">已选 {{summary.count}} 件</text>
-      <text class="cart-clear" bindtap="onClear">清空购物车</text>
-    </view>
-
-    <view class="cart-items">
-      <view wx:for="{{items}}" wx:key="key" class="cart-item">
-        <view class="item-thumb">{{item.icon}}</view>
-        <view class="item-main">
-          <view class="item-top">
-            <view class="item-name">{{item.name}}</view>
-            <view class="item-remove" data-key="{{item.key}}" bindtap="onRemove">删除</view>
-          </view>
-          <view class="item-spec">{{item.specText}}</view>
-          <view class="item-bottom">
-            <view class="item-price">¥{{item.subtotalText}}</view>
+    <!-- 商品列表 -->
+    <view class="card cart-list">
+      <view wx:for="{{items}}" wx:key="key" class="cart-item {{item.invalid ? 'invalid' : ''}}">
+        <view class="checkbox {{item.checked ? 'checked' : ''}} {{item.invalid ? 'disabled' : ''}}" data-key="{{item.key}}" bindtap="onToggleItem">{{item.checked ? '✓' : ''}}</view>
+        <view class="goods-thumb" data-id="{{item.dishId}}" bindtap="onDishTap">
+          <image wx:if="{{item.image}}" class="goods-thumb-img" src="{{item.image}}" mode="aspectFill" />
+          <text wx:else>{{item.icon}}</text>
+        </view>
+        <view class="goods-main">
+          <view class="goods-name">{{item.name}}</view>
+          <view class="goods-spec">{{item.specText}}</view>
+          <view wx:if="{{item.invalid}}" class="invalid-tag">{{item.invalidText}}</view>
+          <view class="cart-item-bottom">
+            <text class="price">{{item.qtyText}}</text>
             <view class="stepper">
-              <view class="step-btn {{item.qty <= 1 ? 'disabled' : ''}}" data-key="{{item.key}}" bindtap="onDec">−</view>
+              <view class="step-btn" data-key="{{item.key}}" bindtap="onMinus">－</view>
               <view class="step-num">{{item.qty}}</view>
-              <view class="step-btn" data-key="{{item.key}}" bindtap="onInc">+</view>
+              <view class="step-btn {{item.plusDisabled ? 'disabled' : ''}}" data-key="{{item.key}}" bindtap="onPlus">＋</view>
             </view>
           </view>
         </view>
+        <view class="del-btn" data-key="{{item.key}}" bindtap="onDelete">删除</view>
       </view>
     </view>
 
-    <view class="cart-tip">{{summary.tip}}</view>
-
-    <view class="cart-foot">
-      <view class="foot-total">
-        <text class="foot-label">合计</text>
-        <text class="foot-amount">¥{{summary.goodsText}}</text>
+    <!-- 优惠券与满减提示 -->
+    <view class="card">
+      <view class="row-between coupon-row" bindtap="onOpenCoupon">
+        <view class="row">
+          <text class="coupon-icon">🎟️</text>
+          <text class="coupon-label">优惠券</text>
+        </view>
+        <view class="cell-value">
+          <text class="{{couponId ? 'link' : ''}}">{{couponText}}</text>
+          <text class="arrow">›</text>
+        </view>
       </view>
-      <view class="foot-btn" bindtap="onCheckout">去结算</view>
+      <view class="coupon-hint" wx:if="{{couponHint}}">{{couponHint}}</view>
+      <view class="full-reduce" wx:if="{{fullReduceText}}">{{fullReduceText}}</view>
+    </view>
+
+    <!-- 费用明细 -->
+    <view class="card">
+      <view class="amount-row">
+        <text>商品金额</text>
+        <text>¥{{goodsAmountText}}</text>
+      </view>
+      <view class="amount-row">
+        <text>打包费</text>
+        <text>¥{{packingFeeText}}</text>
+      </view>
+      <view class="amount-row">
+        <text>{{deliveryFeeLabel}}</text>
+        <text>{{deliveryFeeText === '免配送费' ? deliveryFeeText : '¥' + deliveryFeeText}}</text>
+      </view>
+      <view class="amount-row">
+        <text>优惠金额</text>
+        <text class="price">-¥{{couponDiscountText}}</text>
+      </view>
+      <view class="amount-row total">
+        <text>合计</text>
+        <text class="total-num">¥{{totalText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{manageMode}}" class="btn-row manage-row">
+      <view class="btn btn-ghost flex1" bindtap="onClearCart">清空购物车</view>
+      <view class="btn btn-outline flex1" bindtap="onDeleteChecked">删除选中</view>
     </view>
   </block>
+
+  <!-- 底部结算栏 -->
+  <view class="footer-bar cart-foot" wx:if="{{items.length}}">
+    <view class="foot-all" bindtap="onToggleAll">
+      <view class="checkbox {{allChecked ? 'checked' : ''}}">{{allChecked ? '✓' : ''}}</view>
+      <text class="small">全选</text>
+    </view>
+    <view class="foot-total flex1">
+      <view class="foot-total-line">
+        <text class="small sub">合计 </text>
+        <text class="price-num">¥{{totalText}}</text>
+      </view>
+      <view class="tiny muted ellipsis">{{checkoutTip || '已选 ' + selectedQty + ' 件'}}</view>
+    </view>
+    <view class="btn btn-primary foot-btn {{canCheckout ? '' : 'btn-disabled'}}" bindtap="onCheckout">去结算({{selectedQty}})</view>
+  </view>
+
+  <!-- 优惠券选择弹层 -->
+  <view wx:if="{{couponSheetVisible}}" class="mask" bindtap="onCloseCoupon" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">选择优惠券</view>
+      <view wx:for="{{couponOptions}}" wx:key="id" class="coupon-opt {{item.usable ? '' : 'off'}} {{item.selected ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="onSelectCoupon">
+        <view class="coupon-left">
+          <view class="coupon-amt">{{item.amountText}}</view>
+          <view class="tiny">{{item.thresholdText}}</view>
+        </view>
+        <view class="coupon-mid flex1">
+          <view class="bold">{{item.title}}</view>
+          <view class="tiny muted">{{item.scope}} · 有效期至 {{item.validUntil}}</view>
+          <view wx:if="{{!item.usable}}" class="tiny price">不可用：{{item.reason}}</view>
+        </view>
+        <view class="coupon-pick">{{item.selected ? '已选' : item.usable ? '选择' : '不可用'}}</view>
+      </view>
+      <view class="btn btn-ghost coupon-none" bindtap="onNoCoupon">不使用优惠券</view>
+    </view>
+  </view>
 </view>

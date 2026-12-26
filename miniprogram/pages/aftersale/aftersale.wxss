@@ -1,0 +1,16 @@
+.reason-text {
+  text-align: right;
+  margin-left: 40rpx;
+}
+
+.reason-input {
+  width: 100%;
+  min-height: 180rpx;
+  font-size: 28rpx;
+  box-sizing: border-box;
+}
+
+.reason-count {
+  text-align: right;
+  margin-top: 8rpx;
+}

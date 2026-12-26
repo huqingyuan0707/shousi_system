@@ -1,183 +1,220 @@
-const { CATEGORIES, DISHES } = require('../../data/menu');
-const { STORE, RULES } = require('../../config/rules');
-const cartUtil = require('../../utils/cart');
+const menuService = require('../../services/menu-service');
 const cartService = require('../../services/cart-service');
-const pricing = require('../../utils/pricing');
+const storeService = require('../../services/store-service');
+const userService = require('../../services/user-service');
+const { calcOrderAmounts } = require('../../utils/pricing');
 const { formatMoney } = require('../../utils/format');
+const ui = require('../../utils/ui');
+const { RULES } = require('../../config/rules');
+
+function decorateDish(d) {
+  return {
+    id: d.id,
+    categoryId: d.categoryId,
+    name: d.name,
+    image: d.image,
+    icon: d.icon || '🍣',
+    desc: d.desc,
+    tags: (d.tags || []).slice(0, 2),
+    sales: d.sales,
+    rating: d.rating,
+    priceText: '¥' + formatMoney(d.unitPriceDefault) + (d.hasExtraPrice ? ' 起' : ''),
+    soldOut: d.soldOut,
+    offSale: d.onSale === false,
+    soldOutText: !d.onSale ? '已下架' : d.stockRemaining <= 0 ? '已售罄' : d.stockRemaining <= 5 ? '仅剩 ' + d.stockRemaining + ' 份' : '',
+    unavailable: d.soldOut || d.onSale === false,
+    needsSpec: d.needsSpecSelection
+  };
+}
 
 Page({
   data: {
-    store: STORE,
-    categories: CATEGORIES,
-    activeCategoryId: CATEGORIES[0].id,
+    loading: true,
+    loadError: '',
+    store: null,
+    deliveryType: 'delivery',
+    deliverySupported: true,
+    notice: '',
+    noticeError: false,
+    categories: [],
+    activeCategoryId: '',
     dishes: [],
     cartCount: 0,
     cartTotalText: '0.00',
-    minOrderText: formatMoney(RULES.minOrderAmount),
-    freeDeliveryText: formatMoney(RULES.freeDeliveryThreshold),
-    popupVisible: false,
-    popupDish: null,
-    popupGroups: [],
-    popupQty: 1,
-    popupPriceText: '0.00'
-  },
-
-  onLoad() {
-    this.refresh();
+    cartTip: '',
+    canCheckout: false,
+    loggedIn: true
   },
 
   onShow() {
-    this.refresh();
+    this.refreshAll();
   },
 
-  refresh() {
-    this.loadDishes();
-    this.refreshCartBar();
+  refreshAll() {
+    const first = !this._inited;
+    if (first) this.setData({ loading: true, loadError: '' });
+    try {
+      const store = storeService.getCurrentStore();
+      const deliveryType = storeService.getDeliveryType();
+      const categories = menuService.getCategories();
+      let active = this.data.activeCategoryId || (categories[0] && categories[0].id) || '';
+      if (!categories.some((c) => c.id === active)) active = (categories[0] && categories[0].id) || '';
+      const deliverySupported = deliveryType !== 'delivery' || !!store.supportsDelivery;
+      let notice = '';
+      let noticeError = false;
+      if (deliveryType === 'pickup') {
+        notice = '到店自取 · ' + store.fullName + ' · 营业 ' + store.businessHours;
+      } else if (!deliverySupported) {
+        notice = '当前门店不支持配送，请切换门店或选择到店自取';
+        noticeError = true;
+      } else {
+        notice =
+          '外卖配送 · 满 ' + RULES.minOrderAmount / 100 + ' 元起送 · 满 ' + RULES.freeDeliveryThreshold / 100 + ' 元免配送费';
+      }
+      const rawDishes = menuService.listByCategory(active).map(decorateDish);
+      this._inited = true;
+      this.setData(
+        {
+          loading: false,
+          loadError: '',
+          store: store,
+          deliveryType: deliveryType,
+          deliverySupported: deliverySupported,
+          notice: notice,
+          noticeError: noticeError,
+          categories: categories,
+          activeCategoryId: active,
+          dishes: rawDishes,
+          loggedIn: !!userService.getUser()
+        },
+        () => this.refreshCart()
+      );
+    } catch (err) {
+      this.setData({ loading: false, loadError: (err && err.message) || '加载失败，请重试' });
+    }
   },
 
-  loadDishes() {
-    const active = this.data.activeCategoryId;
+  refreshCart() {
     const cart = cartService.loadCart();
-    const dishes = DISHES.filter(function (d) {
-      return d.categoryId === active;
-    }).map(function (d) {
-      return {
-        id: d.id,
-        name: d.name,
-        desc: d.desc,
-        icon: d.icon,
-        priceText: formatMoney(pricing.calcUnitPrice(d, [])),
-        hasExtra: pricing.hasExtraPrice(d),
-        needSpec: pricing.needsSpecSelection(d),
-        cartQty: cartUtil.countDish(cart, d.id)
-      };
+    const { deliveryType, store } = this.data;
+    const amounts = calcOrderAmounts(cart, deliveryType);
+    let tip = '';
+    let canCheckout = amounts.canCheckout;
+    if (amounts.count === 0) tip = '购物车是空的，快选几贯寿司吧';
+    else if (deliveryType === 'delivery' && store && !store.supportsDelivery) {
+      tip = '当前门店不支持配送';
+      canCheckout = false;
+    } else if (amounts.minOrderShortfall > 0) tip = '差 ¥' + formatMoney(amounts.minOrderShortfall) + ' 起送';
+    else tip = deliveryType === 'delivery' ? (amounts.deliveryFee ? '另需配送费 ¥' + formatMoney(amounts.deliveryFee) : '已免配送费') : '到店自取免配送费';
+
+    const qtyMap = {};
+    cart.forEach((it) => {
+      qtyMap[it.dishId] = (qtyMap[it.dishId] || 0) + it.qty;
     });
-    this.setData({ dishes: dishes });
-  },
+    const dishes = this.data.dishes.map((d) => Object.assign({}, d, { qtyInCart: qtyMap[d.id] || 0 }));
 
-  refreshCartBar() {
-    const cart = cartService.loadCart();
-    const amounts = pricing.calcOrderAmounts(cart, 'delivery');
     this.setData({
       cartCount: amounts.count,
-      cartTotalText: formatMoney(amounts.goodsAmount)
+      cartTotalText: formatMoney(amounts.totalAmount),
+      cartTip: tip,
+      canCheckout: canCheckout,
+      dishes: dishes
     });
   },
 
-  onSelectCategory(e) {
+  onRetry() {
+    this.refreshAll();
+  },
+
+  onSwitchStore() {
+    wx.navigateTo({ url: '/pages/stores/stores' });
+  },
+
+  onSwitchType(e) {
+    const type = e.currentTarget.dataset.type;
+    if (!type || type === this.data.deliveryType) return;
+    const store = storeService.getCurrentStore();
+    if (type === 'delivery' && !store.supportsDelivery) {
+      wx.showModal({
+        title: '当前门店不支持配送',
+        content: store.fullName + ' 仅支持到店自取，是否切换门店？',
+        confirmText: '去切换',
+        confirmColor: '#c93a2b',
+        success: (res) => {
+          if (res.confirm) wx.navigateTo({ url: '/pages/stores/stores' });
+        }
+      });
+      return;
+    }
+    storeService.setDeliveryType(type);
+    this.setData({ deliveryType: type }, () => this.refreshAll());
+  },
+
+  onSearchTap() {
+    wx.navigateTo({ url: '/pages/search/search' });
+  },
+
+  onLoginTap() {
+    wx.navigateTo({ url: '/pages/login/login' });
+  },
+
+  onCategoryTap(e) {
     const id = e.currentTarget.dataset.id;
     if (!id || id === this.data.activeCategoryId) return;
-    this.setData({ activeCategoryId: id }, () => this.loadDishes());
+    const dishes = menuService.listByCategory(id).map(decorateDish);
+    this.setData({ activeCategoryId: id, dishes: dishes }, () => this.refreshCart());
   },
 
-  onTapDishAdd(e) {
+  onDishTap(e) {
     const id = e.currentTarget.dataset.id;
-    const dish = DISHES.find(function (d) {
-      return d.id === id;
-    });
+    wx.navigateTo({ url: '/pages/dish-detail/dish-detail?id=' + id });
+  },
+
+  onAdd(e) {
+    const id = e.currentTarget.dataset.id;
+    const dish = menuService.getDish(id);
     if (!dish) return;
-    if (pricing.needsSpecSelection(dish)) {
-      this.openSpecPopup(dish);
+    if (dish.onSale === false) {
+      ui.toast('商品已下架');
       return;
     }
-    cartService.addToCart(dish, [], 1);
-    this.refresh();
-    wx.showToast({ title: '已加入购物车', icon: 'none', duration: 800 });
-  },
-
-  openSpecPopup(dish) {
-    const groups = (dish.specGroups || [])
-      .filter(function (g) {
-        return (g.options || []).length > 0;
-      })
-      .map(function (g) {
-        return {
-          id: g.id,
-          name: g.name,
-          options: g.options.map(function (o, idx) {
-            return {
-              id: o.id,
-              name: o.name,
-              priceDeltaText: o.priceDelta > 0 ? '+¥' + formatMoney(o.priceDelta) : '',
-              selected: idx === 0
-            };
-          })
-        };
-      });
-    this.setData(
-      {
-        popupVisible: true,
-        popupDish: { id: dish.id, name: dish.name, desc: dish.desc, icon: dish.icon },
-        popupGroups: groups,
-        popupQty: 1
-      },
-      () => this.updatePopupPrice()
-    );
-  },
-
-  collectPopupSelections() {
-    const result = [];
-    this.data.popupGroups.forEach(function (g) {
-      const sel =
-        g.options.find(function (o) {
-          return o.selected;
-        }) || g.options[0];
-      if (sel) result.push({ groupId: g.id, optionId: sel.id });
-    });
-    return result;
-  },
-
-  updatePopupPrice() {
-    if (!this.data.popupDish) return;
-    const dish = DISHES.find((d) => d.id === this.data.popupDish.id);
-    if (!dish) return;
-    const unitPrice = pricing.calcUnitPrice(dish, this.collectPopupSelections());
-    this.setData({ popupPriceText: formatMoney(unitPrice * this.data.popupQty) });
-  },
-
-  onSelectOption(e) {
-    const groupId = e.currentTarget.dataset.groupId;
-    const optionId = e.currentTarget.dataset.optionId;
-    const groups = this.data.popupGroups.map(function (g) {
-      if (g.id !== groupId) return g;
-      return Object.assign({}, g, {
-        options: g.options.map(function (o) {
-          return Object.assign({}, o, { selected: o.id === optionId });
-        })
-      });
-    });
-    this.setData({ popupGroups: groups }, () => this.updatePopupPrice());
-  },
-
-  onPopupQty(e) {
-    const delta = Number(e.currentTarget.dataset.delta);
-    const qty = Math.max(1, Math.min(RULES.maxQtyPerItem, this.data.popupQty + delta));
-    if (qty === this.data.popupQty) return;
-    this.setData({ popupQty: qty }, () => this.updatePopupPrice());
-  },
-
-  closeSpecPopup() {
-    this.setData({ popupVisible: false, popupDish: null, popupGroups: [], popupQty: 1 });
-  },
-
-  onConfirmSpec() {
-    if (!this.data.popupDish) return;
-    const dish = DISHES.find((d) => d.id === this.data.popupDish.id);
-    if (!dish) return;
+    if (dish.soldOut) {
+      ui.toast('商品「' + dish.name + '」已售罄');
+      return;
+    }
+    if (dish.needsSpecSelection) {
+      // 存在多选规格：进入详情页选择规格后再加入购物车
+      wx.navigateTo({ url: '/pages/dish-detail/dish-detail?id=' + id });
+      return;
+    }
+    const inCart = cartService.countDish(id);
+    if (inCart + 1 > dish.stockRemaining) {
+      ui.toast('「' + dish.name + '」库存不足，仅剩 ' + dish.stockRemaining + ' 份');
+      return;
+    }
     try {
-      cartService.addToCart(dish, this.collectPopupSelections(), this.data.popupQty);
+      cartService.addToCart(dish, [], 1);
     } catch (err) {
-      wx.showToast({ title: (err && err.message) || '加入购物车失败', icon: 'none' });
+      ui.toast((err && err.message) || '加购失败');
       return;
     }
-    this.closeSpecPopup();
-    this.refresh();
-    wx.showToast({ title: '已加入购物车', icon: 'none', duration: 800 });
+    ui.toast('已加入购物车', 'success');
+    this.refreshCart();
   },
 
-  onGoCart() {
-    wx.switchTab({ url: '/pages/cart/cart' });
+  onCartTap() {
+    wx.navigateTo({ url: '/pages/cart/cart' });
   },
 
-  noop() {}
+  onCheckoutTap() {
+    if (this.data.cartCount === 0) {
+      ui.toast('购物车为空，请先选择商品');
+      return;
+    }
+    if (!this.data.canCheckout) {
+      ui.toast(this.data.cartTip || '当前无法结算');
+      return;
+    }
+    wx.navigateTo({ url: '/pages/checkout/checkout' });
+  }
 });

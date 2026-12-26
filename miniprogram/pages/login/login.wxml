@@ -1,0 +1,30 @@
+<view class="page login-page">
+  <view class="login-head">
+    <view class="login-avatar">🍣</view>
+    <view class="login-brand">鮨 · 松本</view>
+    <view class="tiny muted">登录后可查看订单、优惠券与收藏</view>
+  </view>
+
+  <view class="card" wx:if="{{!loggedIn}}">
+    <view class="form-row">
+      <view class="form-label">昵称</view>
+      <input class="form-input" placeholder="请输入昵称" maxlength="20" value="{{nickname}}" bindinput="onNicknameInput" />
+    </view>
+    <view class="btn btn-primary btn-block login-btn {{submitting ? 'btn-disabled' : ''}}" bindtap="onLogin">{{submitting ? '登录中…' : '登录'}}</view>
+    <view class="tiny muted login-tip">演示登录：填写昵称即可登录，不校验手机号与验证码。</view>
+  </view>
+
+  <view class="card" wx:else>
+    <view class="row-between">
+      <view class="row">
+        <view class="login-avatar-sm">🍣</view>
+        <view>
+          <view class="bold">{{currentNickname}}</view>
+          <view class="tiny muted">银卡会员 · 积分 320</view>
+        </view>
+      </view>
+      <view class="btn btn-sm btn-ghost" bindtap="onLogout">退出登录</view>
+    </view>
+    <view class="btn btn-primary btn-block login-btn" bindtap="onGoMenu">去点餐</view>
+  </view>
+</view>
