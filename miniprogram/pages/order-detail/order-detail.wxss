@@ -1,0 +1,101 @@
+.detail-page {
+  padding-bottom: 180rpx;
+}
+
+.status-banner {
+  padding: 36rpx 32rpx;
+  background: linear-gradient(135deg, #1f2937, #374151);
+  color: #ffffff;
+}
+
+.status-banner.status-PENDING_PAY {
+  background: linear-gradient(135deg, #ff8a1f, #ff5a00);
+}
+
+.status-banner.status-COMPLETED {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+}
+
+.status-banner.status-CANCELLED,
+.status-banner.status-CLOSED {
+  background: linear-gradient(135deg, #6b7280, #4b5563);
+}
+
+.status-title {
+  font-size: 38rpx;
+  font-weight: 700;
+}
+
+.status-sub {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  opacity: 0.9;
+}
+
+.info-strong {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+.info-phone {
+  margin-left: 16rpx;
+  font-size: 26rpx;
+  color: #5b6472;
+}
+
+.info-line {
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  color: #5b6472;
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10rpx 0;
+  font-size: 25rpx;
+}
+
+.info-label {
+  color: #8a94a6;
+  flex-shrink: 0;
+  margin-right: 24rpx;
+}
+
+.info-value {
+  color: #1f2933;
+  text-align: right;
+  word-break: break-all;
+}
+
+.demo-section {
+  border: 2rpx dashed #ffb27a;
+  background: #fffaf5;
+}
+
+.demo-tip {
+  font-size: 23rpx;
+  color: #b45309;
+  line-height: 1.6;
+}
+
+.demo-actions {
+  margin-top: 20rpx;
+  display: flex;
+  gap: 20rpx;
+}
+
+.detail-foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 20rpx;
+  padding: 20rpx 24rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background: #ffffff;
+  box-shadow: 0 -4rpx 16rpx rgba(31, 41, 51, 0.06);
+  z-index: 10;
+}

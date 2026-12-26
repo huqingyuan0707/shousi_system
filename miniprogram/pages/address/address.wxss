@@ -1,0 +1,131 @@
+.address-page {
+  padding-bottom: 180rpx;
+}
+
+.select-tip {
+  padding: 16rpx 32rpx;
+  background: #fff7ed;
+  color: #b45309;
+  font-size: 23rpx;
+}
+
+.addr-item {
+  display: flex;
+  align-items: center;
+}
+
+.addr-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.addr-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.addr-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2933;
+  margin-right: 16rpx;
+}
+
+.addr-phone {
+  font-size: 26rpx;
+  color: #5b6472;
+}
+
+.addr-tag {
+  margin-left: 14rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: #fff1e6;
+  color: #ff5a00;
+  font-size: 20rpx;
+}
+
+.addr-detail {
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  color: #5b6472;
+  line-height: 1.5;
+}
+
+.addr-ops {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.addr-op {
+  padding: 6rpx 12rpx;
+  font-size: 23rpx;
+  color: #5b6472;
+}
+
+.addr-op.danger {
+  color: #e5484d;
+}
+
+.address-foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20rpx 24rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background: #ffffff;
+  box-shadow: 0 -4rpx 16rpx rgba(31, 41, 51, 0.06);
+  z-index: 10;
+}
+
+.addr-form {
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 32rpx 28rpx;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.form-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1f2933;
+  text-align: center;
+  margin-bottom: 20rpx;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid #f0f2f5;
+}
+
+.form-label {
+  width: 150rpx;
+  font-size: 26rpx;
+  color: #5b6472;
+  flex-shrink: 0;
+}
+
+.form-input {
+  flex: 1;
+  font-size: 27rpx;
+  color: #1f2933;
+}
+
+.switch-row {
+  justify-content: space-between;
+}
+
+.form-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 32rpx;
+}

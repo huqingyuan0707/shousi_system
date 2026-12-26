@@ -1,0 +1,45 @@
+<view class="page cart-page">
+  <view wx:if="{{empty}}" class="empty">
+    <view class="empty-icon">🍣</view>
+    <view class="empty-text">购物车还是空的</view>
+    <view class="empty-btn" bindtap="onGoMenu">去点餐</view>
+  </view>
+
+  <block wx:else>
+    <view class="cart-head">
+      <text class="cart-head-title">已选 {{summary.count}} 件</text>
+      <text class="cart-clear" bindtap="onClear">清空购物车</text>
+    </view>
+
+    <view class="cart-items">
+      <view wx:for="{{items}}" wx:key="key" class="cart-item">
+        <view class="item-thumb">{{item.icon}}</view>
+        <view class="item-main">
+          <view class="item-top">
+            <view class="item-name">{{item.name}}</view>
+            <view class="item-remove" data-key="{{item.key}}" bindtap="onRemove">删除</view>
+          </view>
+          <view class="item-spec">{{item.specText}}</view>
+          <view class="item-bottom">
+            <view class="item-price">¥{{item.subtotalText}}</view>
+            <view class="stepper">
+              <view class="step-btn {{item.qty <= 1 ? 'disabled' : ''}}" data-key="{{item.key}}" bindtap="onDec">−</view>
+              <view class="step-num">{{item.qty}}</view>
+              <view class="step-btn" data-key="{{item.key}}" bindtap="onInc">+</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="cart-tip">{{summary.tip}}</view>
+
+    <view class="cart-foot">
+      <view class="foot-total">
+        <text class="foot-label">合计</text>
+        <text class="foot-amount">¥{{summary.goodsText}}</text>
+      </view>
+      <view class="foot-btn" bindtap="onCheckout">去结算</view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,114 @@
+// 搜索结果页：关键词搜索（名称/描述/标签/分类）、结果列表、加购、空状态
+import { state, dishById, categoryName } from '../store.js';
+import { formatPriceShort } from '../format.js';
+import { appEl, esc, toast, navbar, dishImg, stars, emptyState } from '../ui.js';
+import { addDishToCart } from './menu.js';
+
+let keyword = '';
+
+const HOT = ['三文鱼', '金枪鱼', '海胆', '鳗鱼', '手卷', '天妇罗'];
+
+function matches(dish, kw) {
+  if (!kw) return false;
+  const text = [dish.name, dish.desc, dish.detailDesc, dish.badge || '', categoryName(dish.categoryId)].concat(dish.tags || []).join(' ').toLowerCase();
+  return kw
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every(function (k) {
+      return text.indexOf(k) >= 0;
+    });
+}
+
+function resultsHtml() {
+  const kw = keyword.trim();
+  if (!kw) {
+    return (
+      '<div class="search-empty"><div class="search-empty-title">热门搜索</div><div class="hot-list">' +
+      HOT.map(function (h) {
+        return '<button class="hot-tag" data-action="search-hot" data-word="' + esc(h) + '">' + esc(h) + '</button>';
+      }).join('') +
+      '</div></div>'
+    );
+  }
+  const list = state.dishes.filter((d) => matches(d, kw));
+  if (!list.length) {
+    return emptyState('🔍', '没有找到「' + kw + '」相关的商品', '去点餐', 'go-hash', '#/menu');
+  }
+  return (
+    '<div class="list-tip">共找到 ' + list.length + ' 个商品</div>' +
+    list
+      .map(function (d) {
+        const disabled = d.onSale === false || d.soldOut;
+        let addBtn;
+        if (d.onSale === false) addBtn = '<button class="dish-add soldout" disabled>已下架</button>';
+        else if (d.soldOut) addBtn = '<button class="dish-add soldout" disabled>已售罄</button>';
+        else
+          addBtn =
+            '<button class="dish-add" data-action="search-add" data-id="' + esc(d.id) + '">' +
+            (d.needsSpecSelection ? '<span class="spec-btn">选规格</span>' : '<span class="plus">+</span>') +
+            '</button>';
+        return (
+          '<div class="dish-card ' + (disabled ? 'disabled' : '') + '" data-action="dish-open" data-id="' + esc(d.id) + '">' +
+          '<div class="dish-thumb">' + dishImg(d, 'dish-img') + '</div>' +
+          '<div class="dish-info"><div class="dish-name">' + esc(d.name) + '</div><div class="dish-desc">' + esc(d.desc) + '</div>' +
+          '<div class="dish-meta">' + stars(d.rating) + '<span>月销 ' + esc(d.sales || 0) + '</span></div>' +
+          '<div class="dish-bottom"><div class="dish-price">¥' + formatPriceShort(d.unitPriceDefault) + (d.hasExtraPrice ? '<span class="price-from"> 起</span>' : '') + '</div>' + addBtn + '</div>' +
+          '</div></div>'
+        );
+      })
+      .join('')
+  );
+}
+
+function paintResults() {
+  const box = document.getElementById('search-results');
+  if (box) box.innerHTML = resultsHtml();
+}
+
+export function render() {
+  appEl.innerHTML =
+    navbar('搜索', '#/menu') +
+    '<main class="page search-page">' +
+    '<div class="search-bar"><span class="search-icon">🔍</span>' +
+    '<input id="search-input" class="search-input" type="search" placeholder="搜索寿司、刺身、卷物…" value="' + esc(keyword) + '" />' +
+    (keyword ? '<button class="search-clear" data-action="search-clear">×</button>' : '') +
+    '</div>' +
+    '<div id="search-results" class="search-results">' + resultsHtml() + '</div>' +
+    '</main>';
+  const input = document.getElementById('search-input');
+  if (input) {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+}
+
+export const actions = {
+  'search-hot': function (el) {
+    keyword = el.dataset.word || '';
+    render();
+  },
+  'search-clear': function () {
+    keyword = '';
+    render();
+  },
+  'search-add': function (el) {
+    const dish = dishById(el.dataset.id);
+    if (!dish) return;
+    if (dish.needsSpecSelection) {
+      location.hash = '#/dish/' + encodeURIComponent(dish.id);
+      return;
+    }
+    if (addDishToCart(dish, [], 1)) paintResults();
+  },
+  'dish-open': function (el) {
+    if (el.dataset.id) location.hash = '#/dish/' + encodeURIComponent(el.dataset.id);
+  },
+};
+
+export function onInput(event) {
+  const t = event.target;
+  if (!t || t.id !== 'search-input') return;
+  keyword = t.value;
+  paintResults();
+}

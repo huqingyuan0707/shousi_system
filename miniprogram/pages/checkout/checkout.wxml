@@ -1,0 +1,112 @@
+<view class="page checkout-page">
+  <view class="section">
+    <view class="section-title">取餐方式</view>
+    <view class="type-switch">
+      <view
+        class="type-item {{deliveryType === 'delivery' ? 'active' : ''}}"
+        data-type="delivery"
+        bindtap="onSwitchDeliveryType"
+      >
+        <view class="type-name">外卖配送</view>
+        <view class="type-desc">满 {{minOrderText}} 元起送</view>
+      </view>
+      <view
+        class="type-item {{deliveryType === 'pickup' ? 'active' : ''}}"
+        data-type="pickup"
+        bindtap="onSwitchDeliveryType"
+      >
+        <view class="type-name">到店自取</view>
+        <view class="type-desc">免配送费 · 到店即取</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{deliveryType !== 'pickup'}}" class="section">
+    <view class="section-title">收货地址</view>
+    <view wx:if="{{address}}" class="addr-card" bindtap="onChooseAddress">
+      <view class="addr-main">
+        <view class="addr-line">
+          <text class="addr-name">{{address.name}}</text>
+          <text class="addr-phone">{{address.phone}}</text>
+          <text wx:if="{{address.isDefault}}" class="addr-tag">默认</text>
+        </view>
+        <view class="addr-detail">{{address.detail}}</view>
+      </view>
+      <view class="addr-arrow">›</view>
+    </view>
+    <view wx:else class="addr-empty" bindtap="onChooseAddress">
+      <text>暂无收货地址，点击添加</text>
+      <text class="addr-arrow">›</text>
+    </view>
+  </view>
+
+  <view wx:else class="section">
+    <view class="section-title">自取门店</view>
+    <view class="pickup-store">
+      <view class="pickup-name">{{store.name}}</view>
+      <view class="pickup-line">{{store.address}}</view>
+      <view class="pickup-line">电话 {{store.phone}} · 营业时间 {{store.businessHours}}</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">订单商品</view>
+    <view wx:for="{{items}}" wx:key="key" class="goods-item">
+      <view class="goods-thumb">{{item.icon}}</view>
+      <view class="goods-main">
+        <view class="goods-name">{{item.name}}</view>
+        <view class="goods-spec">{{item.specText}}</view>
+      </view>
+      <view class="goods-right">
+        <view class="goods-price">¥{{item.unitPriceText}}</view>
+        <view class="goods-qty">×{{item.qty}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">订单备注</view>
+    <textarea
+      class="remark-input"
+      placeholder="口味偏好、忌口等（选填，100 字以内）"
+      maxlength="100"
+      value="{{remark}}"
+      bindinput="onRemarkInput"
+      auto-height
+    />
+  </view>
+
+  <view class="section">
+    <view class="amount-row">
+      <text>商品小计</text>
+      <text>¥{{amounts.goodsText}}</text>
+    </view>
+    <view class="amount-row">
+      <text>打包费</text>
+      <text>¥{{amounts.packingText}}</text>
+    </view>
+    <view wx:if="{{deliveryType !== 'pickup'}}" class="amount-row">
+      <text>配送费</text>
+      <text>{{amounts.deliveryFeeText}}</text>
+    </view>
+    <view class="amount-row total">
+      <text>合计</text>
+      <text class="total-num">¥{{amounts.totalText}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{tip}}" class="tip-bar">{{tip}}</view>
+
+  <view class="checkout-foot">
+    <view class="foot-total">
+      <text class="foot-label">合计</text>
+      <text class="foot-amount">¥{{amounts.totalText}}</text>
+    </view>
+    <view
+      class="foot-btn {{amounts.canCheckout && !submitting ? '' : 'disabled'}}"
+      bindtap="onSubmit"
+    >
+      提交订单
+    </view>
+  </view>
+</view>

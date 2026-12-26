@@ -1,0 +1,128 @@
+<view class="page detail-page">
+  <view wx:if="{{notFound}}" class="empty">
+    <view class="empty-icon">🧾</view>
+    <view class="empty-text">订单不存在或已被删除</view>
+    <view class="empty-btn" bindtap="onGoOrders">查看我的订单</view>
+  </view>
+
+  <block wx:elif="{{order}}">
+    <view class="status-banner status-{{order.status}}">
+      <view class="status-title">{{statusText}}</view>
+      <view wx:if="{{canPay}}" class="status-sub">剩余支付时间 {{countdownText}}</view>
+      <view wx:else class="status-sub">{{statusHint}}</view>
+    </view>
+
+    <view class="section">
+      <view class="section-title">{{order.deliveryType === 'pickup' ? '自取门店' : '配送信息'}}</view>
+      <block wx:if="{{order.deliveryType === 'pickup'}}">
+        <view class="info-strong">{{order.pickupStore.name}}</view>
+        <view class="info-line">{{order.pickupStore.address}}</view>
+        <view class="info-line">电话 {{order.pickupStore.phone}}</view>
+      </block>
+      <block wx:else>
+        <view class="info-line">
+          <text class="info-strong">{{order.address.name}}</text>
+          <text class="info-phone">{{order.address.phone}}</text>
+        </view>
+        <view class="info-line">{{order.address.detail}}</view>
+      </block>
+    </view>
+
+    <view class="section">
+      <view class="section-title">商品清单</view>
+      <view wx:for="{{items}}" wx:key="key" class="goods-item">
+        <view class="goods-thumb">{{item.icon}}</view>
+        <view class="goods-main">
+          <view class="goods-name">{{item.name}}</view>
+          <view class="goods-spec">{{item.specText}}</view>
+        </view>
+        <view class="goods-right">
+          <view class="goods-price">¥{{item.subtotalText}}</view>
+          <view class="goods-qty">¥{{item.unitPriceText}} ×{{item.qty}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="amount-row">
+        <text>商品小计</text>
+        <text>¥{{amounts.goodsText}}</text>
+      </view>
+      <view class="amount-row">
+        <text>打包费</text>
+        <text>¥{{amounts.packingText}}</text>
+      </view>
+      <view wx:if="{{order.deliveryType !== 'pickup'}}" class="amount-row">
+        <text>配送费</text>
+        <text>{{amounts.deliveryFeeText}}</text>
+      </view>
+      <view class="amount-row total">
+        <text>订单金额</text>
+        <text class="total-num">¥{{amounts.totalText}}</text>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title">订单信息</view>
+      <view class="info-row">
+        <text class="info-label">订单编号</text>
+        <text class="info-value">{{order.orderNo}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-label">取餐方式</text>
+        <text class="info-value">{{order.deliveryType === 'pickup' ? '到店自取' : '外卖配送'}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-label">下单时间</text>
+        <text class="info-value">{{createdText}}</text>
+      </view>
+      <view wx:if="{{paidText}}" class="info-row">
+        <text class="info-label">支付时间</text>
+        <text class="info-value">{{paidText}}</text>
+      </view>
+      <view wx:if="{{order.transactionId}}" class="info-row">
+        <text class="info-label">支付流水号</text>
+        <text class="info-value">{{order.transactionId}}</text>
+      </view>
+      <view wx:if="{{completedText}}" class="info-row">
+        <text class="info-label">完成时间</text>
+        <text class="info-value">{{completedText}}</text>
+      </view>
+      <view wx:if="{{cancelledText}}" class="info-row">
+        <text class="info-label">取消时间</text>
+        <text class="info-value">{{cancelledText}}</text>
+      </view>
+      <view wx:if="{{closedText}}" class="info-row">
+        <text class="info-label">关闭时间</text>
+        <text class="info-value">{{closedText}}</text>
+      </view>
+      <view wx:if="{{order.remark}}" class="info-row">
+        <text class="info-label">订单备注</text>
+        <text class="info-value">{{order.remark}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{canMockDeliver || canMockComplete}}" class="section demo-section">
+      <view class="section-title">演示操作（模拟商家 / 骑手端）</view>
+      <view class="demo-tip">示例没有独立商家端与骑手端，此处的按钮仅用于模拟履约推进，便于完整体验订单状态流转。</view>
+      <view class="demo-actions">
+        <view wx:if="{{canMockDeliver}}" class="btn ghost" bindtap="onMockDeliver">模拟骑手取餐</view>
+        <view wx:if="{{canMockComplete}}" class="btn primary" bindtap="onMockComplete">
+          {{order.status === 'DELIVERING' ? '模拟送达并完成' : '模拟到店取餐完成'}}
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{showFoot}}" class="detail-foot">
+      <view wx:if="{{canCancel}}" class="btn ghost" bindtap="onCancel">取消订单</view>
+      <view wx:if="{{canPay}}" class="btn primary {{paying ? 'disabled' : ''}}" bindtap="onPay">
+        {{paying ? '支付中…' : payBtnText}}
+      </view>
+      <view
+        wx:if="{{order.status === 'COMPLETED' || order.status === 'CANCELLED' || order.status === 'CLOSED'}}"
+        class="btn primary"
+        bindtap="onGoMenu"
+      >再来一单</view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,144 @@
+.cart-page {
+  padding-bottom: 180rpx;
+}
+
+.cart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx 32rpx 8rpx;
+}
+
+.cart-head-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+.cart-clear {
+  font-size: 24rpx;
+  color: #8a94a6;
+}
+
+.cart-items {
+  margin: 16rpx 24rpx 0;
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 0 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(31, 41, 51, 0.04);
+}
+
+.cart-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 2rpx solid #f0f2f5;
+}
+
+.cart-item:last-child {
+  border-bottom: none;
+}
+
+.item-thumb {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 16rpx;
+  background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  flex-shrink: 0;
+}
+
+.item-main {
+  flex: 1;
+  margin-left: 20rpx;
+  min-width: 0;
+}
+
+.item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.item-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+.item-remove {
+  font-size: 22rpx;
+  color: #8a94a6;
+  padding: 4rpx 8rpx;
+}
+
+.item-spec {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #8a94a6;
+}
+
+.item-bottom {
+  margin-top: 14rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.item-price {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+.cart-tip {
+  margin: 20rpx 32rpx 0;
+  font-size: 23rpx;
+  color: #b45309;
+}
+
+.cart-foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 24rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background: #ffffff;
+  box-shadow: 0 -4rpx 16rpx rgba(31, 41, 51, 0.06);
+  z-index: 10;
+}
+
+.foot-total {
+  display: flex;
+  align-items: baseline;
+}
+
+.foot-label {
+  font-size: 26rpx;
+  color: #5b6472;
+  margin-right: 8rpx;
+}
+
+.foot-amount {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #ff5a00;
+}
+
+.foot-btn {
+  padding: 0 56rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: 40rpx;
+  background: linear-gradient(135deg, #ff8a1f, #ff5a00);
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+}
