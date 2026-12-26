@@ -1,44 +1,49 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { api, dishImage, formatMoney, getToken } from '../../services/api'
-import { addToCart, cartAmount, cartCount, loadCart } from '../../services/cart'
+import { addToCart, cartAmount, cartCount } from '../../services/cart'
 import './index.scss'
 
 export default function MenuPage() {
-  const [meta, setMeta] = useState<any>(null)
-  const [dishes, setDishes] = useState<any[]>([])
-  const [categories, setCategories] = useState<any[]>([])
   const [active, setActive] = useState('')
-  const [storeId, setStoreId] = useState(Taro.getStorageSync('shousi:store') || '')
-  const [deliveryType, setDeliveryType] = useState(Taro.getStorageSync('shousi:delivery') || 'delivery')
-  const [error, setError] = useState('')
+  const [storeId, setStoreId] = useState<string>(String(Taro.getStorageSync('shousi:store') || ''))
+  const [deliveryType, setDeliveryType] = useState<string>(String(Taro.getStorageSync('shousi:delivery') || 'delivery'))
   const [tick, setTick] = useState(0)
 
-  async function load() {
-    try {
-      const m = await api.meta(storeId)
-      const sid = storeId || (m.stores && m.stores[0] && m.stores[0].id)
-      if (!storeId && sid) {
-        setStoreId(sid)
-        Taro.setStorageSync('shousi:store', sid)
-      }
-      const menu = await api.menu(sid)
-      setMeta(m)
-      setCategories(menu.categories || [])
-      setDishes(menu.dishes || [])
-      setActive((menu.categories && menu.categories[0] && menu.categories[0].id) || '')
-      setError('')
-    } catch (e: any) {
-      setError(e.message || '菜单加载失败')
+  const metaQuery = useQuery({ queryKey: ['meta', storeId], queryFn: () => api.meta(storeId) })
+  const sid = storeId || (metaQuery.data && metaQuery.data.stores && metaQuery.data.stores[0] && metaQuery.data.stores[0].id) || ''
+  const menuQuery = useQuery({
+    queryKey: ['menu', sid],
+    queryFn: () => api.menu(sid),
+    enabled: !!sid
+  })
+
+  useEffect(() => {
+    if (!storeId && sid) {
+      setStoreId(sid)
+      Taro.setStorageSync('shousi:store', sid)
     }
-  }
+  }, [storeId, sid])
 
-  useEffect(() => { load() }, [storeId])
-  useDidShow(() => { setTick((n) => n + 1) })
+  useEffect(() => {
+    const cats = (menuQuery.data && menuQuery.data.categories) || []
+    if (!active && cats[0]) setActive(cats[0].id)
+  }, [active, menuQuery.data])
 
+  useDidShow(() => {
+    setTick((n) => n + 1)
+    metaQuery.refetch()
+    menuQuery.refetch()
+  })
+
+  const meta = metaQuery.data
+  const dishes = (menuQuery.data && menuQuery.data.dishes) || []
+  const categories = (menuQuery.data && menuQuery.data.categories) || []
+  const error = (metaQuery.error || menuQuery.error) ? ((metaQuery.error || menuQuery.error) as any).message || '菜单加载失败' : ''
   const store = ((meta && meta.stores) || []).find((s: any) => s.id === storeId) || (meta && meta.store) || {}
-  const shown = dishes.filter((d) => !active || d.categoryId === active)
+  const shown = dishes.filter((d: any) => !active || d.categoryId === active)
   const count = cartCount()
   const amount = cartAmount()
 
@@ -71,12 +76,12 @@ export default function MenuPage() {
       </View>
       <View className='menu-body'>
         <ScrollView scrollY className='cats'>
-          {categories.map((c) => (
+          {categories.map((c: any) => (
             <View key={c.id} className={c.id === active ? 'cat active' : 'cat'} onClick={() => setActive(c.id)}>{c.name}</View>
           ))}
         </ScrollView>
         <ScrollView scrollY className='list'>
-          {shown.map((d) => (
+          {shown.map((d: any) => (
             <View key={d.id} className='dish' onClick={() => Taro.navigateTo({ url: '/pages/dish-detail/index?id=' + d.id })}>
               <Image className='thumb' src={dishImage(d.image)} mode='aspectFill' />
               <View className='info'>

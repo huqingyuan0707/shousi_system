@@ -9,6 +9,9 @@ PyJWT>=2.8
 redis>=5.0
 python-multipart>=0.0.9
 httpx>=0.27
+opentelemetry-api>=1.27
+opentelemetry-sdk>=1.27
+opentelemetry-instrumentation-fastapi>=0.48b0
 
 # 测试依赖
 pytest>=8

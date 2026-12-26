@@ -9,6 +9,9 @@
     "dev:admin": "pnpm --dir apps/admin dev",
     "dev:client": "pnpm --dir apps/client dev:h5",
     "build:client": "pnpm --dir apps/client build:h5",
-    "build:admin": "pnpm --dir apps/admin build"
+    "typecheck:client": "pnpm --dir apps/client exec tsc --noEmit",
+    "build:admin": "pnpm --dir apps/admin build",
+    "export:openapi": "server\\.venv\\Scripts\\python.exe scripts/export_openapi.py",
+    "gen:api": "pnpm --dir apps/client gen:api"
   }
 }

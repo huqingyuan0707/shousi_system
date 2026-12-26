@@ -13,6 +13,7 @@ server/data/db.*.json
 Thumbs.db
 .env
 server/data/shousi.db
+server/data/openapi-export.db
 server/data/uploads/
 apps/client/dist/
 apps/client/node_modules/

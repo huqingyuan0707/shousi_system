@@ -19,7 +19,7 @@ export default function CouponsPage() {
             Taro.navigateBack()
           }
         }}>
-          <View className='row'><Text className='price'>{formatMoney(c.amount)}</Text><Text>{c.state}</Text></View>
+          <View className='row'><Text className='price'>{formatMoney(c.amount)}</Text><Text>{c.state === 'available' ? '可用' : c.state === 'used' ? '已使用' : '已过期'}</Text></View>
           <View>{c.title}</View>
           <View className='muted tiny'>{c.thresholdText} · {c.scope} · 至 {c.validUntil}</View>
         </View>

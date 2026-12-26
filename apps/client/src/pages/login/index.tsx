@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { View, Input, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
-import { api, setToken, setUser } from '../../services/api'
+import { api } from '../../services/api'
+import { useSession } from '../../store/session'
 
 export default function LoginPage() {
   const router = useRouter()
   const [nickname, setNickname] = useState('食客')
+  const setSession = useSession((s) => s.setSession)
 
   async function onLogin() {
     try {
@@ -16,8 +18,7 @@ export default function LoginPage() {
       } else {
         data = await api.login(nickname)
       }
-      setToken(data.token)
-      setUser(data.user)
+      setSession(data.token, data.user)
       Taro.showToast({ title: '登录成功', icon: 'success' })
       const redirect = decodeURIComponent(router.params.redirect || '')
       setTimeout(() => {

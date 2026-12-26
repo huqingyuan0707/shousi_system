@@ -5,7 +5,9 @@
 """
 from __future__ import annotations
 
+import json
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -25,13 +27,44 @@ from .settings import cors_origins, upload_dir
 log = logging.getLogger("shousi")
 
 
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        payload = {
+            "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        request_id = getattr(record, "request_id", None)
+        if request_id:
+            payload["requestId"] = request_id
+        return json.dumps(payload, ensure_ascii=False)
+
+
 def _setup_logging() -> None:
     if log.handlers:
         return
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
+
+
+def _setup_tracing(app: FastAPI) -> None:
+    try:
+        from opentelemetry import trace
+        from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
+
+        current = trace.get_tracer_provider()
+        if not isinstance(current, TracerProvider):
+            provider = TracerProvider()
+            if os.environ.get("SHOUSI_OTEL_CONSOLE") == "1" and not getattr(app.state, "testing", False):
+                provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
+            trace.set_tracer_provider(provider)
+        FastAPIInstrumentor.instrument_app(app)
+    except Exception:
+        log.info("OpenTelemetry 未启用")
 
 
 @asynccontextmanager
@@ -75,6 +108,7 @@ def create_app(db_path=None, database_url: str | None = None, testing: bool = Fa
     app.state.testing = testing
     app.state.auth_optional = False
     app.state.db = _LegacyDbAdapter(factory)
+    _setup_tracing(app)
 
     app.add_middleware(
         CORSMiddleware,
@@ -96,7 +130,14 @@ def create_app(db_path=None, database_url: str | None = None, testing: bool = Fa
         started = time.time()
         response = await call_next(request)
         response.headers["X-Request-Id"] = request_id
-        log.info("%s %s %s %.0fms", request.method, request.url.path, response.status_code, (time.time() - started) * 1000)
+        log.info(
+            "%s %s %s %.0fms",
+            request.method,
+            request.url.path,
+            response.status_code,
+            (time.time() - started) * 1000,
+            extra={"request_id": request_id},
+        )
         return response
 
     @app.exception_handler(AppError)

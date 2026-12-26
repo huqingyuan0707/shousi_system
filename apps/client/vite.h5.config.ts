@@ -5,9 +5,12 @@ import path from 'path'
 export default defineConfig({
   plugins: [react()],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@tarojs/taro': path.resolve(__dirname, 'h5-shim/taro.ts'),
-      '@tarojs/components': path.resolve(__dirname, 'h5-shim/components.tsx')
+      '@tarojs/components': path.resolve(__dirname, 'h5-shim/components.tsx'),
+      react: path.resolve(__dirname, 'node_modules/react'),
+      'react-dom': path.resolve(__dirname, 'node_modules/react-dom')
     }
   },
   define: {

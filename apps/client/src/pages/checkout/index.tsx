@@ -9,7 +9,7 @@ export default function CheckoutPage() {
   const [meta, setMeta] = useState<any>(null)
   const [addresses, setAddresses] = useState<any[]>([])
   const [coupons, setCoupons] = useState<any[]>([])
-  const [couponId, setCouponId] = useState(Taro.getStorageSync('shousi:coupon') || '')
+  const [couponId, setCouponId] = useState<string>(String(Taro.getStorageSync('shousi:coupon') || ''))
   const [remark, setRemark] = useState('')
   const [pickupTime, setPickupTime] = useState('')
   const [deliveryTime, setDeliveryTime] = useState('尽快送达')
@@ -30,6 +30,10 @@ export default function CheckoutPage() {
   }, [])
 
   const address = addresses.find((a) => a.isDefault) || addresses[0]
+  const goodsAmount = cartAmount(items)
+  const rules = (meta && meta.rules) || { deliveryFee: 600, freeDeliveryThreshold: 6800 }
+  const deliveryFee = deliveryType === 'delivery' && goodsAmount > 0 && goodsAmount < (rules.freeDeliveryThreshold || 6800) ? (rules.deliveryFee || 600) : 0
+  const payable = goodsAmount + deliveryFee
 
   async function submit() {
     try {
@@ -78,6 +82,8 @@ export default function CheckoutPage() {
           <View className='row' key={i.key}><Text>{i.name} x{i.qty}</Text><Text>{formatMoney(i.unitPrice * i.qty)}</Text></View>
         ))}
         <View className='row'><Text>商品小计</Text><Text>{formatMoney(cartAmount(items))}</Text></View>
+        {deliveryType === 'delivery' ? <View className='row'><Text>配送费</Text><Text>{formatMoney(deliveryFee)}</Text></View> : null}
+        <View className='row'><Text>应付</Text><Text className='price'>{formatMoney(payable)}</Text></View>
       </View>
       <View className='card' onClick={() => Taro.navigateTo({ url: '/pages/coupons/index?select=1' })}>
         优惠券：{couponId || '不使用'}（可用 {coupons.length} 张）

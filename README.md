@@ -69,7 +69,7 @@ H5 开发地址 `http://127.0.0.1:10086`，接口代理到 `8000`。
 
 微信小程序：`pnpm dev:weapp`，用开发者工具打开 `apps/client`。
 
-> Windows 若开启 Smart App Control，可能拦截 Taro 未签名的原生编译模块。此时请在 Linux / Docker / CI 中构建，或关闭该策略后再本地编译。
+> Windows 若开启 Smart App Control，可能拦截 Taro 未签名的原生编译模块。此时用 `pnpm dev:h5:vite` 启动同一套页面的 H5 开发服务，地址为 `http://127.0.0.1:10086/h5.html`。正式小程序与官方 H5 包请在 Linux / Docker / CI 中构建。
 
 ### 商家后台
 
@@ -117,3 +117,5 @@ npm test
 - 设置微信 `WECHAT_APPID` / `WECHAT_SECRET`
 - 真实支付需 `WECHAT_MCH_ID`、证书与 `WECHAT_NOTIFY_URL`，并将 `SHOUSI_PAY_MODE=wechat`
 - 健康检查：`/api/health` 存活，`/api/ready` 就绪
+- 日志为 JSON，并带 `X-Request-Id`；需要把 OpenTelemetry span 打到控制台时设置 `SHOUSI_OTEL_CONSOLE=1`
+- OpenAPI 契约：`docs/openapi.json`，前端类型由 `pnpm gen:api` 生成
