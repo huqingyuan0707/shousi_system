@@ -1,7 +1,26 @@
-.save-btn {
-  margin-top: 24rpx;
+.settings-page {
+  padding-bottom: 60rpx;
 }
 
-.logout-wrap {
-  margin: 40rpx 24rpx 0;
+.menu-card {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+
+.cell-icon {
+  font-size: 34rpx;
+  margin-right: 4rpx;
+}
+
+.settings-actions {
+  padding: 20rpx 32rpx 0;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.settings-foot {
+  text-align: center;
+  margin-top: 40rpx;
 }

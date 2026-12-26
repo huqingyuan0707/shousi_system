@@ -211,9 +211,7 @@ export function render() {
             addBtn =
               '<button class="dish-add" data-action="dish-add" data-id="' +
               esc(d.id) +
-              '">' +
-              (d.needsSpecSelection ? '<span class="spec-btn">选规格</span>' : '<span class="plus">+</span>') +
-              '</button>';
+              '" aria-label="加入购物车"><span class="plus" data-icon="plus"></span></button>';
           }
           const cartQty = cartLib.countDish(cart, d.id);
           const badge = d.onSale === false ? '' : d.badge ? '<span class="dish-badge-inline">' + esc(d.badge) + '</span>' : '';
@@ -235,16 +233,16 @@ export function render() {
             '<div class="dish-info">' +
             '<div class="dish-name">' +
             esc(d.name) +
-            badge +
             '</div>' +
             '<div class="dish-desc">' +
             esc(d.desc) +
             '</div>' +
             '<div class="dish-meta">' +
-            stars(d.rating) +
-            '<span>月销 ' +
+            '<span>月售 ' +
             esc(d.sales || 0) +
             '</span>' +
+            stars(d.rating) +
+            badge +
             tags +
             '</div>' +
             '<div class="dish-bottom">' +
@@ -266,19 +264,15 @@ export function render() {
   const deliveryDisabled = !store.supportsDelivery;
 
   appEl.innerHTML =
-    navbar(store.fullName || store.name) +
     '<main class="menu-page">' +
     '<div class="hero">' +
     '<div class="hero-top"><div>' +
     '<div class="hero-title">' +
-    esc(store.fullName || store.name) +
-    '</div><div class="hero-sub">' +
-    esc(store.slogan || '') +
+    esc(store.name || '') +
     '</div>' +
-    '<div class="hero-hours">营业时间 ' +
-    esc(store.businessHours || '') +
-    '</div></div>' +
-    '<button class="store-switch" data-action="go-hash" data-target="#/stores">切换门店 ›</button>' +
+    '<button class="store-switch hero-sub" data-action="go-hash" data-target="#/stores">' +
+    esc(store.branch || '') +
+    ' · 切换门店 ›</button>' +
     '</div>' +
     '<div class="type-tabs">' +
     '<button class="type-tab ' +
@@ -291,15 +285,9 @@ export function render() {
     (deliveryDisabled ? '（本店不支持）' : '') +
     '</button>' +
     '</div></div>' +
-    '<button class="search-entry" data-action="go-hash" data-target="#/search"><span>🔍 搜索寿司、刺身、卷物…</span></button>' +
+    '<button class="search-entry" data-action="go-hash" data-target="#/search"><span class="search-entry-icon" data-icon="search"></span><span>搜索寿司、刺身、卷物</span></button>' +
     '<div class="notice">' +
-    (deliveryDisabled
-      ? '当前门店仅支持到店自取 · 可切换门店体验外卖配送'
-      : '外卖满 ' +
-        formatMoney(rules.minOrderAmount) +
-        ' 元起送 · 满 ' +
-        formatMoney(rules.freeDeliveryThreshold) +
-        ' 元免配送费 · 到店自取免配送费') +
+    esc(store.slogan || '当日鲜鱼，按份现做') +
     '</div>' +
     '<div class="menu-body">' +
     '<aside class="cat-list">' +
@@ -312,9 +300,9 @@ export function render() {
     '</div>' +
     '<div class="cart-bar floating-bar">' +
     '<button class="cart-bar-left" data-action="go-cart">' +
-    '<span class="cart-icon">🛒' +
-    cartBadge +
+    '<span class="cart-icon" data-icon="cart">' +
     '</span>' +
+    cartBadge +
     '<span class="cart-total">¥' +
     formatMoney(amounts.goodsAmount) +
     '</span>' +

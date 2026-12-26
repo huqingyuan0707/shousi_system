@@ -1,29 +1,32 @@
-<view class="page fav-page">
-  <view wx:if="{{list.length === 0}}" class="empty">
+<view class="page favorites-page">
+  <view wx:if="{{empty}}" class="empty">
     <view class="empty-icon">⭐</view>
     <view class="empty-text">还没有收藏的商品</view>
     <view class="empty-btn" bindtap="onGoMenu">去点餐</view>
   </view>
 
   <view wx:else>
-    <view wx:for="{{list}}" wx:key="id" class="card fav-card">
+    <view wx:for="{{list}}" wx:key="id" class="card fav-card {{item.unavailable ? 'off' : ''}}">
       <view class="fav-main" data-id="{{item.id}}" bindtap="onDishTap">
         <view class="fav-thumb-wrap">
           <image wx:if="{{item.image}}" class="fav-thumb" src="{{item.image}}" mode="aspectFill" />
           <view wx:else class="fav-thumb fav-fallback">{{item.icon}}</view>
-          <view wx:if="{{item.unavailableText}}" class="soldout-mask">{{item.unavailableText}}</view>
+          <view wx:if="{{item.unavailableText}}" class="fav-mask">{{item.unavailableText}}</view>
         </view>
-        <view class="flex1 fav-info">
+        <view class="goods-main">
           <view class="goods-name">{{item.name}}</view>
-          <view class="tiny muted ellipsis">{{item.desc}}</view>
+          <view class="goods-spec ellipsis">{{item.desc}}</view>
           <view class="tiny muted">月售 {{item.sales}} · ⭐ {{item.rating}}</view>
-          <view class="fav-bottom">
+          <view class="row-between fav-price-row">
             <text class="price-num">{{item.priceText}}</text>
-            <view class="btn btn-xs btn-primary {{item.unavailable ? 'btn-disabled' : ''}}" data-id="{{item.id}}" catchtap="onAddCart">{{item.unavailableText || '加入购物车'}}</view>
+            <text wx:if="{{item.qtyInCart > 0}}" class="tiny muted">购物车已有 {{item.qtyInCart}} 份</text>
           </view>
         </view>
       </view>
-      <view class="fav-unfav" data-id="{{item.id}}" bindtap="onUnfavorite">取消收藏</view>
+      <view class="fav-ops">
+        <view class="btn btn-ghost btn-xs" data-id="{{item.id}}" bindtap="onToggleFav">★ 已收藏</view>
+        <view class="btn btn-primary btn-xs {{item.unavailable ? 'btn-disabled' : ''}}" data-id="{{item.id}}" bindtap="onAdd">{{item.unavailable ? item.unavailableText : '加入购物车'}}</view>
+      </view>
     </view>
   </view>
 </view>

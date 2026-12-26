@@ -20,9 +20,9 @@ shousi/
 ├── miniprogram/                 # 原生微信小程序（本地 Storage 服务层）
 │   ├── app.js / app.json / app.wxss
 │   ├── config/rules.js          # 业务规则与门店信息
-│   ├── data/menu.js             # 分类与菜品（emoji 图标占位）
-│   ├── utils/                   # pricing / cart / format（纯函数）
-│   ├── services/                # storage / cart-service / address-service / order-service / payment
+│   ├── data/menu.js             # 分类、菜品与优惠券（由 scripts/sync_miniprogram_data.py 从后端同步生成）
+│   ├── utils/                   # pricing / cart / format / ui（纯函数与轻量提示）
+│   ├── services/                # storage / menu / cart / coupon / store / user / address / order / payment
 │   └── pages/                   # menu / dish-detail / cart / checkout / pay-result / orders / order-detail / profile / address / coupons / favorites / review / search / stores / aftersale / help / settings / login
 ├── server/                      # FastAPI 后端（同源托管 web/）
 │   ├── app/
@@ -41,7 +41,7 @@ shousi/
 │   ├── css/
 │   ├── js/                      # api / app / cart / format / store / ui / icons / constants / pages/
 │   └── assets/                  # 菜品图片
-└── tests/                       # 小程序服务层 node:test 用例（46 项）
+└── tests/                       # 小程序服务层 node:test 用例（86 项）
 ```
 
 ## 快速开始
@@ -56,7 +56,7 @@ cd server
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-浏览器打开 `http://127.0.0.1:8000/`，主要路由：`#/menu`、`#/cart`、`#/checkout`、`#/address`、`#/coupons`、`#/favorites`、`#/orders`、`#/order/<orderNo>`、`#/me`。
+浏览器打开 `http://127.0.0.1:8000/`，主要路由：`#/menu`、`#/cart`、`#/checkout`、`#/address`、`#/coupons`、`#/favorites`、`#/orders`、`#/order/<orderNo>`、`#/profile`。
 
 ### 微信小程序
 
@@ -68,7 +68,7 @@ cd server
 # 后端测试（server 目录，58 项）
 .\.venv\Scripts\python.exe -m pytest -q
 
-# 小程序测试（项目根目录，46 项）
+# 小程序测试（项目根目录，86 项）
 node --test tests
 ```
 
@@ -120,7 +120,7 @@ PENDING_PAY（待付款）
 | POST / GET | `/api/orders` | 创建订单 / 订单列表（`?status=all\|pending\|awaiting\|delivering\|active\|done\|closed`） |
 | GET | `/api/orders/{orderNo}` | 订单详情 |
 | POST | `/api/orders/{orderNo}/pay` | 模拟支付（支持 `channel`、`simulateFail`） |
-| POST | `/api/orders/{orderNo}/cancel` | 取消待付款订单 |
+| POST | `/api/orders/{orderNo}/cancel` | 取消订单（待付款 / 待接单可取消；已支付模拟原路退款并退回优惠券） |
 | POST | `/api/orders/{orderNo}/reject` | 商家拒单 |
 | POST | `/api/orders/{orderNo}/transition` | 状态流转，body `{"toStatus": "..."}` |
 | POST | `/api/orders/{orderNo}/review` | 订单评价 |
@@ -136,13 +136,14 @@ PENDING_PAY（待付款）
 
 ## 两套实现的关系
 
-- `miniprogram/` 是**独立运行**的原生微信小程序（品牌「元气寿司」，单门店，订单存于本地 Storage，无需后端），换设备或清缓存后订单不可见。
-- `server/` + `web/` 是功能更完整的**升级版**（品牌「鮨 · 松本」，v2.0.0，新增多门店、优惠券、收藏、个人中心、库存、评价与售后），通过 JSON 文件持久化。
-- 两套实现目前各自维护规则与菜单数据，尚未通过 API 打通；小程序端未接入后端服务。
+- `miniprogram/` 是**独立运行**的原生微信小程序（品牌「鮨 · 松本」，v1.0.0 本地演示版，订单/购物车/地址/收藏/优惠券核销存于本地 Storage，无需后端），换设备或清缓存后订单不可见。信息架构与后端对齐：底部 Tab 为 点餐 / 订单 / 我的（购物车为二级页），共 18 个页面，订单状态机、优惠券适用范围、库存扣减与回补规则与后端一致。
+- `server/` + `web/` 是功能更完整的**服务端版**（v2.0.0，FastAPI + JSON 文件持久化，同源托管 Web SPA）。后端菜单数据是唯一数据源，通过 `scripts/sync_miniprogram_data.py` 同步生成 `miniprogram/data/menu.js` 与菜品图片。
+- 小程序端目前仍使用本地 Storage 数据层，尚未调用后端 `/api/**` 接口（支付为本地 mock）。
 
 ## 待办与说明
 
-- 小程序端菜品图片为本地 assets 占位图，未接入真实图片服务。
-- 未校验营业时间，不支持预约时段、配送范围校验、微信原生地址选择。
-- 登录为本地演示登录（昵称即可，无手机号验证码校验）；无独立商家端/骑手端，履约状态由演示操作或接口驱动。
-- 支付为模拟实现，已支付订单不支持自助退款。
+- 小程序菜品图片为 `miniprogram/assets/dishes/` 下的本地图片（由同步脚本从 `web/assets/dishes/` 复制），未接入真实图片服务（CDN）。
+- 未校验配送范围；取餐/配送时间选项按营业时间与当前时刻动态生成（`genTimeSlots`，每 30 分钟一档），非门店实时排班预约；结算提交时校验营业时间（`isOpenNow`）。小程序地址支持手工填写与微信原生地址导入（`wx.chooseAddress`）。
+- 登录为本地演示登录（昵称即可，无手机号验证码校验）；无独立商家端/骑手端，小程序订单详情的「演示操作」与 Web 的同名按钮用于模拟接单、出餐、骑手取餐、确认收货、拒单等流转。
+- 支付为模拟实现（「模拟下次支付失败」演示开关默认隐藏，`PAY_CONFIG.showSimulateFail` 开启后可在结算页体验失败与重新支付）；已支付订单取消/商家拒单为模拟原路退款，未接入真实支付与退款接口。
+- 评价图片在小程序端为本地临时文件路径，仅用于演示；售后审核结果暂无商家端处理入口（审核中状态会禁止重复申请）。

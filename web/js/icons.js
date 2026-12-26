@@ -52,6 +52,9 @@ const PATHS = {
   'arrow-up': '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
   home: '<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
   fork: '<path d="M7 3v6a2 2 0 0 0 2 2v10"/><path d="M7 3v5"/><path d="M9 3v5"/><path d="M16 3c-1.2 1.8-1.8 3.8-1.8 5.8 0 1.4.7 2.2 1.8 2.2s1.8-.8 1.8-2.2C17.8 6.8 17.2 4.8 16 3Z"/><path d="M16 11v10"/>',
+  'logout':
+    '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.8v.4"/>',
   gift: '<rect x="4" y="8" width="16" height="4" rx="1"/><path d="M5.5 12v8h13v-8"/><path d="M12 8v12"/><path d="M12 8c-1.6 0-3.5-.6-3.5-2.2C8.5 4.4 10 4 11 5c.7.7 1 3 1 3Z"/><path d="M12 8c1.6 0 3.5-.6 3.5-2.2C15.5 4.4 14 4 13 5c-.7.7-1 3-1 3Z"/>',
 };
 

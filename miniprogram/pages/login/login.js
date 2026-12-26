@@ -3,53 +3,51 @@ const ui = require('../../utils/ui');
 
 Page({
   data: {
-    loggedIn: false,
     nickname: '',
-    currentNickname: '',
-    submitting: false
+    loggedIn: false,
+    currentNickname: ''
   },
 
   onShow() {
     const user = userService.getUser();
-    this.setData({
-      loggedIn: !!user,
-      currentNickname: user ? user.nickname : '',
-      nickname: user ? user.nickname : ''
-    });
+    this.setData({ loggedIn: !!user, currentNickname: user ? user.nickname : '' });
   },
 
-  onNicknameInput(e) {
+  onInput(e) {
     this.setData({ nickname: String(e.detail.value || '').slice(0, 20) });
   },
 
   onLogin() {
-    if (this.data.submitting) return;
-    const nickname = this.data.nickname.trim();
-    if (!nickname) {
-      ui.toast('请输入昵称');
-      return;
-    }
-    this.setData({ submitting: true });
-    const user = userService.login(nickname);
-    this.setData({ submitting: false, loggedIn: true, currentNickname: user.nickname });
-    ui.toast('登录成功，欢迎回来', 'success');
+    // 消费登录回跳标记：登录成功后经 navigateBack 返回来源页（结算页等）
+    const app = getApp();
+    if (app && app.globalData) app.globalData.loginRedirect = null;
+    const user = userService.login(this.data.nickname);
+    ui.toast('登录成功', 'success');
+    this._justLoggedIn = true;
+    this.setData({ loggedIn: true, currentNickname: user.nickname });
     setTimeout(() => {
       wx.navigateBack({
-        fail: () => wx.switchTab({ url: '/pages/menu/menu' })
+        fail: () => {
+          wx.switchTab({ url: '/pages/menu/menu' });
+        }
       });
-    }, 600);
+    }, 500);
   },
 
   onLogout() {
-    ui.confirm('退出登录', '退出后需重新登录才能查看会员权益，确定退出吗？', '退出登录').then((ok) => {
+    ui.confirm('退出登录', '确定退出当前账号吗？', '退出').then((ok) => {
       if (!ok) return;
       userService.logout();
-      this.setData({ loggedIn: false, currentNickname: '', nickname: '' });
       ui.toast('已退出登录');
+      this.setData({ loggedIn: false, currentNickname: '', nickname: '' });
     });
   },
 
-  onGoMenu() {
-    wx.switchTab({ url: '/pages/menu/menu' });
+  onSkip() {
+    wx.navigateBack({
+      fail: () => {
+        wx.switchTab({ url: '/pages/menu/menu' });
+      }
+    });
   }
 });

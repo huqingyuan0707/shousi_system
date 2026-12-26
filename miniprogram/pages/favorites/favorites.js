@@ -5,7 +5,8 @@ const ui = require('../../utils/ui');
 
 Page({
   data: {
-    list: []
+    list: [],
+    empty: true
   },
 
   onShow() {
@@ -19,17 +20,17 @@ Page({
       image: d.image,
       icon: d.icon || '🍣',
       desc: d.desc,
-      priceText: '¥' + formatMoney(d.unitPriceDefault) + (d.hasExtraPrice ? ' 起' : ''),
       sales: d.sales,
       rating: d.rating,
-      favorite: true,
+      priceText: '¥' + formatMoney(d.unitPriceDefault) + (d.hasExtraPrice ? ' 起' : ''),
       soldOut: d.soldOut,
       offSale: d.onSale === false,
       unavailable: d.soldOut || d.onSale === false,
       unavailableText: d.onSale === false ? '已下架' : d.soldOut ? '已售罄' : '',
-      needsSpec: d.needsSpecSelection
+      needsSpec: d.needsSpecSelection,
+      qtyInCart: cartService.countDish(d.id)
     }));
-    this.setData({ list: list });
+    this.setData({ list: list, empty: list.length === 0 });
   },
 
   onDishTap(e) {
@@ -37,14 +38,15 @@ Page({
     wx.navigateTo({ url: '/pages/dish-detail/dish-detail?id=' + id });
   },
 
-  onUnfavorite(e) {
+  // 取消收藏
+  onToggleFav(e) {
     const id = e.currentTarget.dataset.id;
     menuService.removeFavorite(id);
     ui.toast('已取消收藏');
     this.refresh();
   },
 
-  onAddCart(e) {
+  onAdd(e) {
     const id = e.currentTarget.dataset.id;
     const dish = menuService.getDish(id);
     if (!dish) return;
@@ -67,10 +69,12 @@ Page({
     }
     try {
       cartService.addToCart(dish, [], 1);
-      ui.toast('已加入购物车', 'success');
     } catch (err) {
       ui.toast((err && err.message) || '加购失败');
+      return;
     }
+    ui.toast('已加入购物车', 'success');
+    this.refresh();
   },
 
   onGoMenu() {

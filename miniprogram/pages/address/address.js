@@ -54,6 +54,36 @@ Page({
     });
   },
 
+  // 从微信地址导入：调起系统地址簿并回填表单，保存后生效
+  onImportWxAddress() {
+    if (typeof wx === 'undefined' || !wx.chooseAddress) {
+      wx.showToast({ title: '当前环境不支持微信地址导入', icon: 'none' });
+      return;
+    }
+    wx.chooseAddress({
+      success: (res) => {
+        const detail = [res.provinceName, res.cityName, res.countyName, res.detailInfo]
+          .filter(Boolean)
+          .join('');
+        this.setData({
+          formVisible: true,
+          editingId: '',
+          form: {
+            name: res.userName || '',
+            phone: res.telNumber || '',
+            detail: detail.slice(0, 80),
+            isDefault: this.data.list.length === 0
+          }
+        });
+      },
+      fail: (err) => {
+        if (!err || !String(err.errMsg || '').includes('cancel')) {
+          wx.showToast({ title: '导入失败，请手动填写', icon: 'none' });
+        }
+      }
+    });
+  },
+
   onEdit(e) {
     const id = e.currentTarget.dataset.id;
     const addr = addressService.getAddress(id);

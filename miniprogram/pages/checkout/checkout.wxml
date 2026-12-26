@@ -134,7 +134,7 @@
         </view>
         <view class="radio {{item.selected ? 'checked' : ''}}">{{item.selected ? '✓' : ''}}</view>
       </view>
-      <view class="demo-box">
+      <view class="demo-box" wx:if="{{showSimulateFail}}">
         <view class="row-between">
           <view>
             <view class="small bold">模拟下次支付失败（演示）</view>

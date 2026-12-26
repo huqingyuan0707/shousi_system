@@ -72,35 +72,10 @@ Page({
     });
 
     // 失效（下架/售罄/库存不足）的商品不参与结算，也不计入勾选
-    const validMap = {};
     const validList = [];
     items.forEach((i) => {
-      if (!i.invalid) {
-        validMap[i.key] = true;
-        validList.push(i);
-      }
-    });
-    let effectiveChecked = [];
-    validList.forEach((i) => {
-      if (i.checked) effectiveChecked.push(i);
-    });
-    // 若勾选项全部失效，回退为全部有效项选中
-    if (effectiveChecked.length === 0 && validList.length > 0 && items.every((i) => i.invalid || i.checked)) {
-      effectiveChecked = validList;
-    }
-    // 重算展示勾选态（无效商品不显示勾选）
-    const effMap = {};
-    effectiveChecked.forEach((i) => {
-      effMap[i.key] = true;
-    });
-    // 若用户取消勾选了全部有效项，则保持全部未选：仅当原始勾选数与有效数一致时才兜底
-    const rawCheckedCount = items.filter((i) => i.checked).length;
-    if (rawCheckedCount === 0) {
-      effectiveChecked = [];
-      Object.keys(effMap).forEach((k) => delete effMap[k]);
-    }
-    items.forEach((i) => {
       if (i.invalid) i.checked = false;
+      else validList.push(i);
     });
 
     // 仅按「有效且勾选」的商品参与金额计算（数量取勾选态）

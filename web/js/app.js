@@ -1,5 +1,5 @@
 // 应用入口：哈希路由 + 事件委托（点击 data-action / input / change 分发给当前页面模块）
-import { appEl, layerEl, toast, globalActions } from './ui.js';
+import { appEl, layerEl, toast, globalActions, hydrateIcons } from './ui.js';
 import { state, loadBase } from './store.js';
 import * as menuPage from './pages/menu.js';
 import * as dishPage from './pages/dish.js';
@@ -71,12 +71,12 @@ function matchRoute(path) {
 }
 
 function bootScreen() {
-  appEl.innerHTML = '<div class="boot-loading"><div class="boot-logo">🍣</div><div>鮨 · 松本 正在为您准备菜单…</div></div>';
+  appEl.innerHTML = '<div class="boot-loading"><div class="boot-logo">鮨</div><div>鮨 · 松本 正在为您准备菜单…</div></div>';
 }
 
 function errorScreen(message) {
   appEl.innerHTML =
-    '<div class="empty boot-error"><div class="empty-icon">📡</div><div class="empty-text">' +
+    '<div class="empty boot-error"><div class="empty-icon" data-icon="refresh"></div><div class="empty-text">' +
     String(message || '加载失败') +
     '</div><button class="empty-btn" data-action="reload">重新加载</button></div>';
 }
@@ -178,4 +178,11 @@ document.addEventListener('change', function (event) {
 });
 
 window.addEventListener('hashchange', renderRoute);
+
+// 页面 / 弹层每次渲染后，把 data-icon 占位统一替换为线性 SVG 图标
+new MutationObserver(function () {
+  hydrateIcons(appEl);
+  hydrateIcons(layerEl);
+}).observe(document.body, { childList: true, subtree: true });
+
 renderRoute();

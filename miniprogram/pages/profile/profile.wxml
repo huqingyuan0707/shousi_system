@@ -15,7 +15,7 @@
       <view class="asset-num">{{couponCount}}</view>
       <view class="asset-label">优惠券</view>
     </view>
-    <view class="asset">
+    <view class="asset" bindtap="onPoints">
       <view class="asset-num">{{points}}</view>
       <view class="asset-label">积分</view>
     </view>

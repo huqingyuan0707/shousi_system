@@ -4,6 +4,7 @@ import { state, dishById, refreshMenu } from '../store.js';
 import * as cartLib from '../cart.js';
 import { formatMoney, formatPriceShort } from '../format.js';
 import { appEl, esc, toast, dishImg, stars } from '../ui.js';
+import { icon } from '../icons.js';
 import { addDishToCart } from './menu.js';
 
 let page = { dishId: '', selections: {}, qty: 1 };
@@ -50,7 +51,7 @@ export function render(route) {
   const dish = dishById(route.params[0]);
   if (!dish) {
     appEl.innerHTML =
-      '<div class="empty"><div class="empty-icon">🍣</div><div class="empty-text">商品不存在或已下架</div>' +
+      '<div class="empty"><div class="empty-icon" data-icon="utensils"></div><div class="empty-text">商品不存在或已下架</div>' +
       '<a class="empty-btn" href="#/menu">返回点单</a></div>';
     return;
   }
@@ -129,39 +130,39 @@ export function render(route) {
   appEl.innerHTML =
     '<div class="dish-hero">' +
     dishImg(dish, 'detail-img') +
-    '<button class="hero-back" data-action="go-back" data-target="#/menu" aria-label="返回">‹</button>' +
+    '<button class="hero-back" data-action="go-back" data-target="#/menu" aria-label="返回">' + icon('chevron-left') + '</button>' +
+    '<div class="hero-actions">' +
     '<button class="hero-fav ' +
     (isFav ? 'active' : '') +
-    '" data-action="dish-fav">' +
-    (isFav ? '★ 已收藏' : '☆ 收藏') +
+    '" data-action="dish-fav" aria-label="收藏">' +
+    icon(isFav ? 'heart-fill' : 'heart') +
     '</button>' +
-    '<button class="hero-share" data-action="dish-share">分享</button>' +
+    '<button class="hero-share" data-action="dish-share" aria-label="分享">' +
+    icon('share') +
+    '</button>' +
+    '</div>' +
     '</div>' +
     '<main class="page detail-page">' +
     '<div class="section">' +
     '<div class="detail-name">' +
     esc(dish.name) +
-    (dish.badge ? '<span class="dish-badge-inline">' + esc(dish.badge) + '</span>' : '') +
+    '</div>' +
+    '<div class="detail-price">¥' +
+    formatPriceShort(dish.price) +
+    (dish.priceUnit ? '<span class="price-unit">/' + esc(dish.priceUnit) + '</span>' : '') +
     '</div>' +
     '<div class="detail-meta">' +
-    stars(dish.rating) +
-    '<span>月销 ' +
+    '<span>月售 ' +
     esc(dish.sales || 0) +
-    '</span><span>' +
-    tagsHtml +
-    '</span></div>' +
-    '<div class="detail-price">¥' +
-    priceText +
-    (showFrom ? '<span class="price-from"> 起</span>' : '') +
-    (dish.stockRemaining != null && dish.stockRemaining <= 10 ? '<span class="stock-tip">仅剩 ' + dish.stockRemaining + ' 份</span>' : '') +
+    '</span>' +
+    stars(dish.rating) +
+    (dish.badge ? '<span class="dish-badge-inline">' + esc(dish.badge) + '</span>' : '') +
     '</div>' +
     '<div class="detail-desc">' +
     esc(dish.detailDesc || dish.desc) +
     '</div>' +
+    (tagsHtml ? '<div class="detail-tags">' + tagsHtml + '</div>' : '') +
     '</div>' +
-    '<div class="section"><div class="section-title">食材介绍</div><div class="ingredients">' +
-    esc(dish.ingredients || dish.detailDesc || dish.desc) +
-    '</div></div>' +
     '<div class="section"><div class="section-title">规格与备注</div>' +
     groupsHtml +
     '<div class="popup-qty"><div class="qty-label">数量</div>' +
@@ -176,7 +177,6 @@ export function render(route) {
     (page.qty >= max ? 'disabled' : '') +
     '" data-action="dish-qty" data-delta="1">+</button>' +
     '</div></div>' +
-    (dish.stockRemaining != null && !disabled ? '<div class="stock-hint">库存 ' + dish.stockRemaining + ' 份，购物车已有 ' + cartLib.countDish(cartLib.loadCart(), dish.id) + ' 份</div>' : '') +
     '</div>' +
     '</main>' +
     footHtml;

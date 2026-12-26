@@ -1,19 +1,20 @@
-.store-line {
-  display: flex;
-  gap: 16rpx;
-  font-size: 26rpx;
-  color: #5b554f;
-  padding: 6rpx 0;
+.help-page {
+  padding-bottom: 40rpx;
 }
 
-.store-k {
-  color: #8a857e;
-  flex-shrink: 0;
-  width: 64rpx;
+.store-name {
+  font-size: 32rpx;
+  font-weight: 700;
+  margin-bottom: 8rpx;
+}
+
+.store-line {
+  padding: 4rpx 0;
 }
 
 .faq-item {
   border-bottom: 2rpx solid #f1efeb;
+  padding: 6rpx 0;
 }
 
 .faq-item:last-child {
@@ -21,13 +22,28 @@
 }
 
 .faq-q {
-  padding: 24rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0;
   font-size: 28rpx;
   font-weight: 600;
+  color: #1f1d1b;
+}
+
+.faq-q-text {
+  flex: 1;
+  padding-right: 16rpx;
+}
+
+.faq-arrow {
+  color: #b6b0a8;
+  font-size: 24rpx;
 }
 
 .faq-a {
-  padding: 0 0 24rpx;
+  padding: 0 0 20rpx;
   font-size: 26rpx;
   color: #5b554f;
+  line-height: 1.7;
 }

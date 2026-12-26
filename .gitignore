@@ -1,14 +1,14 @@
-@'
 node_modules/
 __pycache__/
 *.pyc
 .venv/
 venv/
 *.log
+.pytest_cache/
 server/logs/
 server/data/db.json
 server/data/db.v1-backup.json
+server/data/db.*.json
 .DS_Store
 Thumbs.db
 .env
-'@ | Set-Content .gitignore -Encoding utf8

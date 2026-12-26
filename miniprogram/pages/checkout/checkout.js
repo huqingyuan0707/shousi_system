@@ -4,11 +4,12 @@ const couponService = require('../../services/coupon-service');
 const storeService = require('../../services/store-service');
 const addressService = require('../../services/address-service');
 const orderService = require('../../services/order-service');
+const userService = require('../../services/user-service');
 const storage = require('../../services/storage');
 const { calcOrderAmounts, couponEligibility } = require('../../utils/pricing');
 const { formatMoney } = require('../../utils/format');
 const ui = require('../../utils/ui');
-const { RULES, TIME_SLOTS, PAY_CHANNELS } = require('../../config/rules');
+const { RULES, TIME_SLOTS, PAY_CHANNELS, PAY_CONFIG, isOpenNow, genTimeSlots } = require('../../config/rules');
 
 const COUPON_KEY = 'shousi:cartCoupon:v1';
 const PHONE_RE = /^1[3-9]\d{9}$/;
@@ -31,8 +32,8 @@ Page({
     contact: { name: '食客', phone: '' },
     pickupTime: '',
     deliveryTime: '',
-    pickupSlots: TIME_SLOTS.pickup,
-    deliverySlots: TIME_SLOTS.delivery,
+    pickupSlots: [],
+    deliverySlots: [],
     items: [],
     remark: '',
     remarkCount: 0,
@@ -49,6 +50,7 @@ Page({
     payChannelId: 'wechat',
     payChannelName: '微信支付',
     simulateFail: false,
+    showSimulateFail: PAY_CONFIG.showSimulateFail,
     submitting: false,
     submitText: '提交订单',
     couponSheetVisible: false,
@@ -57,7 +59,17 @@ Page({
   },
 
   onLoad() {
-    this.setData({ deliveryTime: TIME_SLOTS.delivery[0] });
+    this.guardLogin();
+  },
+
+  // 登录守卫：未登录时记录回跳目标并跳转登录页，登录成功后经 navigateBack 返回本页
+  guardLogin() {
+    if (userService.getUser()) return true;
+    const app = getApp();
+    if (app && app.globalData) app.globalData.loginRedirect = '/pages/checkout/checkout';
+    ui.toast('请先登录后结算');
+    wx.navigateTo({ url: '/pages/login/login' });
+    return false;
   },
 
   onShow() {
@@ -114,10 +126,18 @@ Page({
     }
 
     const amounts = calcOrderAmounts(calcItems, deliveryType, coupon);
+    // 时段按当前时刻与营业时间动态生成（已过时段不展示）
+    const nowTs = Date.now();
+    const pickupSlots = genTimeSlots(store, 'pickup', nowTs);
+    const deliverySlots = genTimeSlots(store, 'delivery', nowTs);
     const payChannelId = this.data.payChannelId || 'wechat';
     const ch = PAY_CHANNELS.find((c) => c.id === payChannelId) || PAY_CHANNELS[0];
 
     this.setData({
+      pickupSlots: pickupSlots,
+      deliverySlots: deliverySlots,
+      pickupTime: pickupSlots.indexOf(this.data.pickupTime) >= 0 ? this.data.pickupTime : '',
+      deliveryTime: deliverySlots.indexOf(this.data.deliveryTime) >= 0 ? this.data.deliveryTime : deliverySlots[0],
       deliveryType: deliveryType,
       store: store,
       deliverySupported: deliverySupported,
@@ -256,7 +276,13 @@ Page({
   // ---------- 提交订单 ----------
   onSubmit() {
     if (this.data.submitting) return;
+    if (!this.guardLogin()) return;
     const d = this.data;
+    // 营业时间校验：打烊门店不可下单
+    if (d.store && !isOpenNow(d.store)) {
+      ui.toast('门店已打烊（营业时间 ' + d.store.businessHours + '），请稍后再下单');
+      return;
+    }
     const calcItems = this._calcItems || [];
     if (!calcItems.length) {
       ui.toast('没有可结算的商品，请先选择商品');
@@ -343,7 +369,7 @@ Page({
     const orderNo = order.orderNo;
     this.setData({ submitting: true, submitText: '支付中…' });
     orderService
-      .payOrder(orderNo, { channel: d.payChannelId, simulateFail: d.simulateFail })
+      .payOrder(orderNo, { channel: d.payChannelId, simulateFail: d.showSimulateFail ? d.simulateFail : false })
       .then(() => {
         this.setData({ submitting: false, submitText: '提交订单' });
         wx.redirectTo({ url: '/pages/pay-result/pay-result?orderNo=' + orderNo + '&status=success' });

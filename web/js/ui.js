@@ -1,4 +1,5 @@
 // 通用 UI 工具：转义、轻提示、弹窗、导航栏、底部 Tab、商品图
+import { icon } from './icons.js';
 export const appEl = document.getElementById('app');
 export const layerEl = document.getElementById('layer');
 
@@ -70,7 +71,7 @@ export function showSheet(html, onClose) {
 
 export function navbar(title, backHash, rightHtml) {
   const backBtn = backHash
-    ? '<button class="navbar-back" data-action="go-back" data-target="' + esc(backHash) + '" aria-label="返回">‹</button>'
+    ? '<button class="navbar-back" data-action="go-back" data-target="' + esc(backHash) + '" aria-label="返回">' + icon('chevron-left') + '</button>'
     : '';
   return (
     '<header class="navbar">' +
@@ -87,18 +88,31 @@ export function navbar(title, backHash, rightHtml) {
 export function tabbar(active) {
   return (
     '<nav class="tabbar">' +
-    '<a class="tab ' + (active === 'menu' ? 'active' : '') + '" href="#/menu"><span class="tab-icon">🍣</span><span>点餐</span></a>' +
-    '<a class="tab ' + (active === 'orders' ? 'active' : '') + '" href="#/orders"><span class="tab-icon">🧾</span><span>订单</span></a>' +
-    '<a class="tab ' + (active === 'profile' ? 'active' : '') + '" href="#/profile"><span class="tab-icon">👤</span><span>我的</span></a>' +
+    '<a class="tab ' + (active === 'menu' ? 'active' : '') + '" href="#/menu"><span class="tab-icon">' + icon('utensils') + '</span><span>点餐</span></a>' +
+    '<a class="tab ' + (active === 'orders' ? 'active' : '') + '" href="#/orders"><span class="tab-icon">' + icon('receipt') + '</span><span>订单</span></a>' +
+    '<a class="tab ' + (active === 'profile' ? 'active' : '') + '" href="#/profile"><span class="tab-icon">' + icon('user') + '</span><span>我的</span></a>' +
     '</nav>'
   );
 }
 
-export function emptyState(icon, text, btnText, btnAction, btnTarget) {
+const EMPTY_ICON_MAP = { '🎟️': 'ticket', '🔍': 'search', '🧾': 'receipt', '🛒': 'cart', '📍': 'location', '📡': 'refresh' };
+
+// 将 <span data-icon="name"></span> 占位替换为统一线性 SVG 图标（渲染后自动调用）
+export function hydrateIcons(root) {
+  const scope = root || document;
+  scope.querySelectorAll('[data-icon]').forEach(function (el) {
+    if (el.getAttribute('data-icon-done') === '1') return;
+    el.innerHTML = icon(el.getAttribute('data-icon'));
+    el.setAttribute('data-icon-done', '1');
+  });
+}
+
+export function emptyState(iconName, text, btnText, btnAction, btnTarget) {
+  const name = EMPTY_ICON_MAP[iconName] || iconName;
   return (
-    '<div class="empty"><div class="empty-icon">' +
-    esc(icon) +
-    '</div><div class="empty-text">' +
+    '<div class="empty"><div class="empty-icon" data-icon="' +
+    esc(name) +
+    '"></div><div class="empty-text">' +
     esc(text) +
     '</div>' +
     (btnText

@@ -30,6 +30,7 @@
   </view>
 
   <view class="address-foot">
+    <view class="btn ghost" style="margin-bottom:16rpx;" bindtap="onImportWxAddress">从微信地址导入</view>
     <view class="btn primary" bindtap="onAdd">新增收货地址</view>
   </view>
 

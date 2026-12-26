@@ -1,9 +1,9 @@
 const orderService = require('../../services/order-service');
+const { statusText } = require('../../config/rules');
 const { formatMoney, formatTime } = require('../../utils/format');
 const ui = require('../../utils/ui');
 
-const TYPES = ['仅退款', '退货退款', '换货补发'];
-const INELIGIBLE = ['PENDING_PAY', 'CANCELLED', 'CLOSED'];
+const TYPES = ['仅退款', '补发餐品'];
 
 Page({
   data: {
@@ -11,13 +11,14 @@ Page({
     loadError: '',
     orderNo: '',
     order: null,
+    eligible: false,
+    ineligibleTip: '',
+    afterSale: null,
     types: TYPES,
-    typeIndex: 0,
+    saleType: '仅退款',
     reason: '',
     reasonCount: 0,
-    submitting: false,
-    existing: null,
-    ineligibleTip: ''
+    submitting: false
   },
 
   onLoad(options) {
@@ -37,37 +38,42 @@ Page({
         this.setData({ loading: false, loadError: '订单不存在或已失效' });
         return;
       }
+      let eligible = true;
+      let tip = '';
+      if (['PENDING_PAY', 'CANCELLED', 'CLOSED'].indexOf(order.status) >= 0) {
+        eligible = false;
+        tip = '当前订单状态不支持申请售后';
+      } else if (order.afterSale) {
+        eligible = false;
+        tip = order.afterSale.status === 'pending' ? '售后审核中，请勿重复申请' : '该订单已申请过售后';
+      }
       const view = Object.assign({}, order, {
         totalAmountText: formatMoney(order.totalAmount),
-        items: (order.items || []).map((it) =>
-          Object.assign({}, it, { subtotalText: formatMoney(it.subtotal != null ? it.subtotal : it.unitPrice * it.qty) })
-        )
+        statusText: statusText(order),
+        createdText: formatTime(order.createdAt)
       });
-      let existing = null;
-      let tip = '';
+      let afterSale = null;
       if (order.afterSale) {
-        existing = Object.assign({}, order.afterSale, {
+        afterSale = Object.assign({}, order.afterSale, {
           appliedText: formatTime(order.afterSale.appliedAt),
-          statusText:
-            order.afterSale.status === 'pending'
-              ? '商家审核中，请勿重复申请'
-              : order.afterSale.status === 'approved'
-                ? '售后已通过'
-                : '售后已拒绝'
+          statusText: order.afterSale.status === 'pending' ? '商家审核中' : order.afterSale.status === 'approved' ? '已通过' : '已拒绝'
         });
-      } else if (INELIGIBLE.indexOf(order.status) >= 0) {
-        tip = '当前订单状态不支持申请售后';
       }
-      this.setData({ loading: false, order: view, existing: existing, ineligibleTip: tip });
+      this.setData({
+        loading: false,
+        order: view,
+        eligible: eligible,
+        ineligibleTip: tip,
+        afterSale: afterSale
+      });
     } catch (err) {
       this.setData({ loading: false, loadError: (err && err.message) || '加载失败，请重试' });
     }
   },
 
   onTypeTap(e) {
-    const idx = Number(e.currentTarget.dataset.index);
-    if (isNaN(idx) || idx < 0 || idx >= TYPES.length) return;
-    this.setData({ typeIndex: idx });
+    const t = e.currentTarget.dataset.type;
+    if (t) this.setData({ saleType: t });
   },
 
   onReasonInput(e) {
@@ -77,37 +83,40 @@ Page({
 
   onSubmit() {
     if (this.data.submitting) return;
-    if (this.data.existing) {
-      ui.toast('售后审核中，请勿重复申请');
+    if (!this.data.eligible) {
+      ui.toast(this.data.ineligibleTip || '当前订单状态不支持申请售后');
       return;
     }
-    if (this.data.ineligibleTip) {
-      ui.toast(this.data.ineligibleTip);
-      return;
-    }
-    const reason = this.data.reason.trim();
+    const reason = String(this.data.reason || '').trim();
     if (!reason) {
       ui.toast('请填写售后原因');
       return;
     }
     this.setData({ submitting: true });
     try {
-      orderService.applyAfterSale(this._orderNo, { type: TYPES[this.data.typeIndex], reason: reason });
+      orderService.applyAfterSale(this._orderNo, { type: this.data.saleType, reason: reason });
     } catch (err) {
       this.setData({ submitting: false });
-      ui.toast((err && err.message) || '申请失败，请重试');
+      ui.toast((err && err.message) || '提交失败，请重试');
+      this.load();
       return;
     }
     this.setData({ submitting: false });
-    ui.toast('售后申请已提交，等待商家审核', 'success');
+    ui.toast('售后申请已提交，商家审核中', 'success');
     setTimeout(() => {
       wx.navigateBack({
-        fail: () => wx.redirectTo({ url: '/pages/order-detail/order-detail?orderNo=' + this._orderNo })
+        fail: () => {
+          wx.redirectTo({ url: '/pages/order-detail/order-detail?orderNo=' + this._orderNo });
+        }
       });
     }, 600);
   },
 
   onRetry() {
     this.load();
+  },
+
+  onViewOrder() {
+    wx.redirectTo({ url: '/pages/order-detail/order-detail?orderNo=' + this._orderNo });
   }
 });

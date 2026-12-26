@@ -57,6 +57,18 @@ Page({
     wx.switchTab({ url: '/pages/orders/orders' });
   },
 
+  onPoints() {
+    if (!this.data.loggedIn) {
+      ui.toast('登录后可查看积分');
+      return;
+    }
+    wx.showModal({
+      title: '我的积分',
+      content: '当前积分 ' + this.data.points + '\n完成订单、评价可获得积分，积分可在后续版本兑换商品。',
+      showCancel: false
+    });
+  },
+
   onGoAddress() {
     wx.navigateTo({ url: '/pages/address/address' });
   },
