@@ -3,9 +3,9 @@ const storage = require('./storage');
 
 const USER_KEY = 'shousi:user:v1';
 const DEFAULT_PROFILE = {
-  nickname: '寿司食客',
-  avatar: '🍣',
-  memberLevel: '银卡会员',
+  nickname: '食客',
+  avatar: '食',
+  memberLevel: '黄金会员',
   points: 320
 };
 

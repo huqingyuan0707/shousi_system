@@ -1,6 +1,5 @@
 const orderService = require('../../services/order-service');
 const cartService = require('../../services/cart-service');
-const menuService = require('../../services/menu-service');
 const { ORDER_FILTERS, STORES } = require('../../config/rules');
 const { formatMoney } = require('../../utils/format');
 const ui = require('../../utils/ui');
@@ -178,32 +177,12 @@ Page({
 
   // 再次下单：把订单中仍可售的商品重新加入购物车
   doReorder(order) {
-    let added = 0;
-    let skipped = 0;
-    (order.items || []).forEach((it) => {
-      const dish = menuService.getDish(it.dishId);
-      if (!dish || dish.onSale === false || dish.soldOut) {
-        skipped++;
-        return;
-      }
-      const inCart = cartService.countDish(dish.id);
-      const available = Math.min(it.qty, dish.stockRemaining - inCart);
-      if (available <= 0) {
-        skipped++;
-        return;
-      }
-      try {
-        cartService.addToCart(dish, it.selections || [], available);
-        added++;
-      } catch (err) {
-        skipped++;
-      }
-    });
-    if (added === 0) {
+    const result = cartService.reorderFromOrder(order);
+    if (result.added === 0) {
       ui.toast('订单中的商品暂不可售，请重新选择商品');
       return;
     }
-    ui.toast(skipped > 0 ? '部分商品已售罄或下架，已加入其余商品' : '已重新加入购物车', 'success');
+    ui.toast(result.skipped > 0 ? '部分商品已售罄或下架，已加入其余商品' : '已重新加入购物车', 'success');
     wx.navigateTo({ url: '/pages/cart/cart' });
   },
 

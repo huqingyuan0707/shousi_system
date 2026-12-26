@@ -6,6 +6,7 @@ const menuService = require('../miniprogram/services/menu-service');
 const storeService = require('../miniprogram/services/store-service');
 const userService = require('../miniprogram/services/user-service');
 const couponService = require('../miniprogram/services/coupon-service');
+const cartService = require('../miniprogram/services/cart-service');
 const orderService = require('../miniprogram/services/order-service');
 const cartUtil = require('../miniprogram/utils/cart');
 const { DISHES } = require('../miniprogram/data/menu');
@@ -38,8 +39,8 @@ test('store-service：默认国贸店、外卖配送；可切换门店与取餐�
 test('user-service：未登录返回 null；登录默认昵称；退出登录', () => {
   assert.equal(userService.getUser(), null);
   const u1 = userService.login('  ');
-  assert.equal(u1.nickname, '寿司食客');
-  assert.equal(userService.getUser().nickname, '寿司食客');
+  assert.equal(u1.nickname, '食客');
+  assert.equal(userService.getUser().nickname, '食客');
 
   const u2 = userService.login('  小寿司  ');
   assert.equal(u2.nickname, '小寿司');
@@ -155,4 +156,39 @@ test('coupon-service：validateForUse 区分已过期 / 已使用 / 范围不符
 
   couponService.markUsed('c128', 'SS002', 1700000000000);
   assert.throws(() => couponService.validateForUse('c128', cartOtoro), /优惠券已使用/);
+});
+
+test('cart-service：reorderFromOrder 跳过下架/售罄/不存在商品并按库存补货', () => {
+  const result = cartService.reorderFromOrder({
+    items: [
+      { dishId: 'ebi', selections: [], qty: 2 },
+      { dishId: 'tamago', selections: [], qty: 1 }, // 已下架
+      { dishId: 'uni', selections: [], qty: 1 }, // 库存 0，已售罄
+      { dishId: 'ghost', selections: [], qty: 1 } // 不存在
+    ]
+  });
+  assert.deepEqual(result, { added: 1, skipped: 3 });
+  assert.equal(cartService.countDish('ebi'), 2);
+
+  const again = cartService.reorderFromOrder({ items: [{ dishId: 'ebi', selections: [], qty: 1 }] });
+  assert.equal(again.added, 1);
+  assert.equal(cartService.countDish('ebi'), 3);
+
+  assert.deepEqual(cartService.reorderFromOrder(null), { added: 0, skipped: 0 });
+});
+
+test('coupon-service：listCouponOptions 计算可用性、不可用原因与选中态', () => {
+  const nigiriItems = [{ dishId: 'salmon-nigiri', unitPrice: 2800, qty: 3 }];
+  const opts = couponService.listCouponOptions(nigiriItems, 'c68');
+  const c68 = opts.find((o) => o.id === 'c68');
+  assert.equal(c68.usable, true);
+  assert.equal(c68.selected, true);
+  assert.match(c68.amountText, /^¥/);
+  const c100 = opts.find((o) => o.id === 'c100');
+  assert.equal(c100.usable, false);
+  assert.equal(c100.reason, '已过期');
+
+  const low = couponService.listCouponOptions([{ dishId: 'ebi', unitPrice: 3200, qty: 1 }], '');
+  assert.equal(low.find((o) => o.id === 'c128').usable, false);
+  assert.equal(low.find((o) => o.id === 'c68').selected, false);
 });

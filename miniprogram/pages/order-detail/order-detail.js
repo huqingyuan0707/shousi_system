@@ -1,6 +1,5 @@
 const orderService = require('../../services/order-service');
 const cartService = require('../../services/cart-service');
-const menuService = require('../../services/menu-service');
 const { statusText, STORES, PAY_CHANNELS, REFUND_STATUS_TEXT } = require('../../config/rules');
 const { formatMoney, formatTime } = require('../../utils/format');
 const ui = require('../../utils/ui');
@@ -313,32 +312,12 @@ Page({
   doReorder() {
     const order = this._order;
     if (!order) return;
-    let added = 0;
-    let skipped = 0;
-    (order.items || []).forEach((it) => {
-      const dish = menuService.getDish(it.dishId);
-      if (!dish || dish.onSale === false || dish.soldOut) {
-        skipped++;
-        return;
-      }
-      const inCart = cartService.countDish(dish.id);
-      const available = Math.min(it.qty, dish.stockRemaining - inCart);
-      if (available <= 0) {
-        skipped++;
-        return;
-      }
-      try {
-        cartService.addToCart(dish, it.selections || [], available);
-        added++;
-      } catch (err) {
-        skipped++;
-      }
-    });
-    if (added === 0) {
+    const result = cartService.reorderFromOrder(order);
+    if (result.added === 0) {
       ui.toast('订单中的商品暂不可售，请重新选择商品');
       return;
     }
-    ui.toast(skipped > 0 ? '部分商品已售罄或下架，已加入其余商品' : '已重新加入购物车', 'success');
+    ui.toast(result.skipped > 0 ? '部分商品已售罄或下架，已加入其余商品' : '已重新加入购物车', 'success');
     wx.navigateTo({ url: '/pages/cart/cart' });
   },
 

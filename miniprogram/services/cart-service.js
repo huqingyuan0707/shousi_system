@@ -64,6 +64,34 @@ function countDish(dishId) {
   return cartUtil.countDish(loadCart(), dishId);
 }
 
+// 再次下单：把订单中仍可售的商品重新加入购物车；下架/售罄/库存不足的条目跳过
+// 返回 { added, skipped }，提示文案由页面层处理
+function reorderFromOrder(order) {
+  const menuService = require('./menu-service');
+  let added = 0;
+  let skipped = 0;
+  ((order && order.items) || []).forEach(function (it) {
+    const dish = menuService.getDish(it.dishId);
+    if (!dish || dish.onSale === false || dish.soldOut) {
+      skipped++;
+      return;
+    }
+    const inCart = countDish(dish.id);
+    const available = Math.min(it.qty || 0, dish.stockRemaining - inCart);
+    if (available <= 0) {
+      skipped++;
+      return;
+    }
+    try {
+      addToCart(dish, it.selections || [], available);
+      added++;
+    } catch (err) {
+      skipped++;
+    }
+  });
+  return { added: added, skipped: skipped };
+}
+
 module.exports = {
   loadCart,
   saveCart,
@@ -76,5 +104,6 @@ module.exports = {
   toggleAllChecked,
   removeCheckedItems,
   clearCart,
-  countDish
+  countDish,
+  reorderFromOrder
 };

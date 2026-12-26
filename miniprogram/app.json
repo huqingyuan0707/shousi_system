@@ -32,9 +32,9 @@
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
-      { "pagePath": "pages/menu/menu", "text": "点餐" },
-      { "pagePath": "pages/orders/orders", "text": "订单" },
-      { "pagePath": "pages/profile/profile", "text": "我的" }
+      { "pagePath": "pages/menu/menu", "text": "点餐", "iconPath": "assets/tab/menu.png", "selectedIconPath": "assets/tab/menu-selected.png" },
+      { "pagePath": "pages/orders/orders", "text": "订单", "iconPath": "assets/tab/orders.png", "selectedIconPath": "assets/tab/orders-selected.png" },
+      { "pagePath": "pages/profile/profile", "text": "我的", "iconPath": "assets/tab/profile.png", "selectedIconPath": "assets/tab/profile-selected.png" }
     ]
   },
   "style": "v2",

@@ -2,6 +2,7 @@
 const storage = require('./storage');
 const { COUPONS } = require('../data/menu');
 const { couponEligibility } = require('../utils/pricing');
+const { formatMoney } = require('../utils/format');
 
 const USED_KEY = 'shousi:coupons:v1';
 
@@ -75,6 +76,28 @@ function validateForUse(couponId, cart, goodsAmount) {
   return coupon;
 }
 
+// 结算/购物车优惠券弹层选项：按当前商品计算可用性与不可用原因（页面共享）
+function listCouponOptions(calcItems, selectedId) {
+  const items = Array.isArray(calcItems) ? calcItems : [];
+  return listCoupons().map(function (c) {
+    const el = couponEligibility(c, items);
+    let reason = el.reason;
+    if (c.state === 'used') reason = '已使用';
+    if (c.state === 'expired') reason = '已过期';
+    return {
+      id: c.id,
+      title: c.title,
+      scope: c.scope,
+      thresholdText: c.thresholdText,
+      validUntil: c.validUntil,
+      amountText: '¥' + formatMoney(c.amount),
+      usable: el.usable,
+      reason: reason,
+      selected: selectedId === c.id
+    };
+  });
+}
+
 function markUsed(couponId, orderNo, ts) {
   const used = usedMap();
   used[couponId] = { used: true, orderNo: orderNo, usedAt: ts };
@@ -98,6 +121,7 @@ module.exports = {
   summary,
   getCoupon,
   validateForUse,
+  listCouponOptions,
   markUsed,
   releaseForOrder
 };

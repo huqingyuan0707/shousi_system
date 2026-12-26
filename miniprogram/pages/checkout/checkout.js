@@ -217,23 +217,7 @@ Page({
       ui.toast('没有可结算的商品');
       return;
     }
-    const options = couponService.listCoupons().map((c) => {
-      const el = couponEligibility(c, this._calcItems);
-      let reason = el.reason;
-      if (c.state === 'used') reason = '已使用';
-      if (c.state === 'expired') reason = '已过期';
-      return {
-        id: c.id,
-        title: c.title,
-        scope: c.scope,
-        thresholdText: c.thresholdText,
-        validUntil: c.validUntil,
-        amountText: '¥' + formatMoney(c.amount),
-        usable: el.usable,
-        reason: reason,
-        selected: this.data.couponId === c.id
-      };
-    });
+    const options = couponService.listCouponOptions(this._calcItems, this.data.couponId);
     this.setData({ couponSheetVisible: true, couponOptions: options });
   },
 
