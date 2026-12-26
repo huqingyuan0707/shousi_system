@@ -22,6 +22,7 @@ Page({
     maxQty: 1,
     qty: 1,
     cartCount: 0,
+    justAdded: false,
     unavailableText: ''
   },
 
@@ -31,6 +32,9 @@ Page({
 
   onShow() {
     this.loadDish();
+    menuService.refreshMenu().then((ok) => {
+      if (ok) this.loadDish();
+    });
   },
 
   onShareAppMessage() {
@@ -196,8 +200,16 @@ Page({
       ui.toast((err && err.message) || '加购失败');
       return;
     }
+    this.playAddAnim();
     ui.toast('已加入购物车', 'success');
     this.loadDish();
+  },
+
+  playAddAnim() {
+    this.setData({ justAdded: true });
+    setTimeout(() => {
+      this.setData({ justAdded: false });
+    }, 380);
   },
 
   onBuyNow() {

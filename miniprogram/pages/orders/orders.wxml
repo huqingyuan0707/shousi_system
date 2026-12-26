@@ -68,6 +68,8 @@
         >{{b.id === 'pay' && payingNo === item.orderNo ? '支付中…' : b.text}}</view>
       </view>
     </view>
+    <view wx:if="{{loadingMore}}" class="tiny muted list-end">加载中…</view>
+    <view wx:elif="{{!hasMore && orders.length > 0}}" class="tiny muted list-end">没有更多订单了</view>
     <view class="orders-pad"></view>
   </block>
 </view>

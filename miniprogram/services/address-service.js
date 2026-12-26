@@ -1,5 +1,6 @@
-// 收货地址服务：增删改查、默认地址维护与地址校验
+// 收货地址服务：增删改查、默认地址维护与地址校验；后端启用时下单/列表优先服务端地址
 const storage = require('./storage');
+const api = require('./api');
 
 const ADDR_KEY = 'shousi:addresses:v1';
 
@@ -22,6 +23,21 @@ function listAddresses() {
 
 function saveAddresses(list) {
   storage.set(ADDR_KEY, list);
+}
+
+// 从后端刷新地址列表到本地存储；未启用 API 或失败时保持本地列表，返回是否刷新成功
+function refreshAddresses() {
+  if (!api.isEnabled()) return Promise.resolve(false);
+  return api
+    .get('/api/addresses')
+    .then(function (body) {
+      if (!body || !Array.isArray(body.addresses)) return false;
+      saveAddresses(body.addresses);
+      return true;
+    })
+    .catch(function () {
+      return false;
+    });
 }
 
 function getAddress(id) {
@@ -72,11 +88,20 @@ function saveAddress(input) {
   }
 
   saveAddresses(next);
-  return (
-    next.find(function (a) {
-      return a.id === nextId;
-    }) || null
-  );
+  const saved = next.find(function (a) {
+    return a.id === nextId;
+  });
+  // 同步到后端（尽力而为）：新增走 POST、编辑走 PUT，成功后以服务端返回刷新本地
+  if (saved && api.isEnabled()) {
+    const payload = { name: saved.name, phone: saved.phone, detail: saved.detail, isDefault: !!saved.isDefault };
+    const call = id ? api.put('/api/addresses/' + encodeURIComponent(id), payload) : api.post('/api/addresses', payload);
+    call
+      .then(function () {
+        return refreshAddresses();
+      })
+      .catch(function () {});
+  }
+  return saved || null;
 }
 
 function removeAddress(id) {
@@ -95,12 +120,21 @@ function removeAddress(id) {
     });
   }
   saveAddresses(next);
+  if (api.isEnabled()) {
+    api
+      .del('/api/addresses/' + encodeURIComponent(id))
+      .then(function () {
+        return refreshAddresses();
+      })
+      .catch(function () {});
+  }
   return next;
 }
 
 module.exports = {
   normalizeAddress,
   listAddresses,
+  refreshAddresses,
   getAddress,
   getDefaultAddress,
   saveAddress,

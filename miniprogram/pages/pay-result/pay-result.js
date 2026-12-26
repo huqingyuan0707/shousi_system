@@ -36,13 +36,13 @@ Page({
     this.load();
   },
 
-  load() {
+  async load() {
     if (!this._orderNo) {
       this.setData({ loading: false, loadError: '缺少订单编号' });
       return;
     }
     try {
-      const order = orderService.getOrder(this._orderNo);
+      const order = await orderService.getOrderRemote(this._orderNo);
       if (!order) {
         this.setData({ loading: false, loadError: '订单不存在或已失效' });
         return;

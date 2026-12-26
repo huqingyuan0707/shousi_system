@@ -118,3 +118,8 @@
 .orders-pad {
   height: 40rpx;
 }
+
+.list-end {
+  text-align: center;
+  padding: 24rpx 0 8rpx;
+}

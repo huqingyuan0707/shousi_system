@@ -73,7 +73,7 @@
                 <text wx:if="{{item.qtyInCart > 0}}" class="pill-badge">{{item.qtyInCart}}</text>
                 <view
                   wx:if="{{!item.unavailable}}"
-                  class="add-btn"
+                  class="add-btn {{animatingDishId === item.id ? 'anim-add' : ''}}"
                   data-id="{{item.id}}"
                   catchtap="onAdd"
                 >＋</view>
@@ -89,7 +89,7 @@
     <!-- 底部悬浮购物车结算栏 -->
     <view class="cart-bar">
       <view class="cart-bar-left" bindtap="onCartTap">
-        <view class="cart-icon-wrap">
+        <view class="cart-icon-wrap {{cartBump ? 'anim-cart-bump' : ''}}">
           <text class="cart-icon">🛒</text>
           <text wx:if="{{cartCount > 0}}" class="pill-badge cart-badge">{{cartCount}}</text>
         </view>

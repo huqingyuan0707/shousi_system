@@ -81,13 +81,13 @@ Page({
     wx.stopPullDownRefresh();
   },
 
-  load() {
+  async load() {
     if (!this._orderNo) {
       this.setData({ loading: false, loadError: '缺少订单编号' });
       return;
     }
     try {
-      const order = orderService.getOrder(this._orderNo);
+      const order = await orderService.getOrderRemote(this._orderNo);
       if (!order) {
         this.setData({ loading: false, loadError: '订单不存在或已失效' });
         return;
@@ -286,10 +286,10 @@ Page({
 
   doCancel() {
     const order = this._order;
-    ui.confirm('取消订单', '确定取消该订单吗？' + (order.paidAt ? '已支付金额将原路退回，优惠券一并退回。' : ''), '取消订单').then((ok) => {
+    ui.confirm('取消订单', '确定取消该订单吗？' + (order.paidAt ? '已支付金额将原路退回，优惠券一并退回。' : ''), '取消订单').then(async (ok) => {
       if (!ok) return;
       try {
-        const next = orderService.cancelOrder(order.orderNo);
+        const next = await orderService.cancelOrderRemote(order.orderNo);
         ui.toast(next.refundStatus === 'refunded' ? '订单已取消，已原路退款' : '订单已取消');
       } catch (err) {
         ui.toast((err && err.message) || '取消失败');
@@ -322,31 +322,31 @@ Page({
   },
 
   // ---------- 演示：模拟商家/骑手侧流转 ----------
-  onDemo(e) {
+  async onDemo(e) {
     const act = e.currentTarget.dataset.act;
     const order = this._order;
     if (!order) return;
     try {
       if (act === 'accept') {
-        orderService.transitionOrder(order.orderNo, 'MAKING');
+        await orderService.transitionOrderRemote(order.orderNo, 'MAKING');
         ui.toast('商家已接单');
       } else if (act === 'ready') {
-        orderService.transitionOrder(order.orderNo, 'WAITING_PICKUP');
+        await orderService.transitionOrderRemote(order.orderNo, 'WAITING_PICKUP');
         ui.toast('餐品已备好，可凭取餐码取餐');
       } else if (act === 'rider') {
-        orderService.transitionOrder(order.orderNo, 'DELIVERING');
+        await orderService.transitionOrderRemote(order.orderNo, 'DELIVERING');
         ui.toast('骑手已取餐，开始配送');
       } else if (act === 'picked') {
-        orderService.transitionOrder(order.orderNo, 'COMPLETED');
+        await orderService.transitionOrderRemote(order.orderNo, 'COMPLETED');
         ui.toast('订单已完成，欢迎评价', 'success');
       } else if (act === 'received') {
-        orderService.transitionOrder(order.orderNo, 'COMPLETED');
+        await orderService.transitionOrderRemote(order.orderNo, 'COMPLETED');
         ui.toast('已确认收货', 'success');
       } else if (act === 'reject') {
-        ui.confirm('模拟商家拒单', '确认拒单？拒单后订单将取消并原路退款（原因：食材售罄，无法制作）', '确认拒单').then((ok) => {
+        ui.confirm('模拟商家拒单', '确认拒单？拒单后订单将取消并原路退款（原因：食材售罄，无法制作）', '确认拒单').then(async (ok) => {
           if (!ok) return;
           try {
-            orderService.rejectOrder(order.orderNo, '食材售罄，无法制作');
+            await orderService.rejectOrderRemote(order.orderNo, '食材售罄，无法制作');
             ui.toast('商家已拒单，已原路退款');
           } catch (err) {
             ui.toast((err && err.message) || '拒单失败');

@@ -6,11 +6,15 @@ const ui = require('../../utils/ui');
 Page({
   data: {
     list: [],
-    empty: true
+    empty: true,
+    animatingId: ''
   },
 
   onShow() {
     this.refresh();
+    menuService.refreshMenu().then((ok) => {
+      if (ok) this.refresh();
+    });
   },
 
   refresh() {
@@ -73,8 +77,16 @@ Page({
       ui.toast((err && err.message) || '加购失败');
       return;
     }
+    this.playAddAnim(id);
     ui.toast('已加入购物车', 'success');
     this.refresh();
+  },
+
+  playAddAnim(id) {
+    this.setData({ animatingId: id });
+    setTimeout(() => {
+      this.setData({ animatingId: '' });
+    }, 380);
   },
 
   onGoMenu() {

@@ -19,6 +19,12 @@ Page({
 
   onShow() {
     this.refresh();
+    menuService.refreshMenu().then((ok) => {
+      if (ok) this.refresh();
+    });
+    couponService.refreshCoupons().then((ok) => {
+      if (ok) this.refresh();
+    });
   },
 
   refresh() {

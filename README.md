@@ -41,7 +41,7 @@ shousi/
 │   ├── css/
 │   ├── js/                      # api / app / cart / format / store / ui / icons / constants / pages/
 │   └── assets/                  # 菜品图片
-└── tests/                       # 小程序服务层 node:test 用例（86 项）
+└── tests/                       # 小程序服务层 node:test 用例（95 项）
 ```
 
 ## 快速开始
@@ -68,11 +68,11 @@ cd server
 # 后端测试（server 目录，58 项）
 .\.venv\Scripts\python.exe -m pytest -q
 
-# 小程序测试（项目根目录，86 项）
+# 小程序测试（项目根目录）
 node --test tests
 ```
 
-> `package.json` 中的 `npm test` 使用 `node --test "tests/*.test.js"`，需 Node 21+ 才能展开通配符；在 Node 20 下请直接使用 `node --test tests`。
+> `npm test` 等价于 `node --test "tests/*.test.js"`（需 Node 21+ 展开通配符，或 npm 自动将通配符展开）。
 
 ## 业务规则
 
@@ -138,7 +138,7 @@ PENDING_PAY（待付款）
 
 - `miniprogram/` 是**独立运行**的原生微信小程序（品牌「鮨 · 松本」，v1.0.0 本地演示版，订单/购物车/地址/收藏/优惠券核销存于本地 Storage，无需后端），换设备或清缓存后订单不可见。信息架构与后端对齐：底部 Tab 为 点餐 / 订单 / 我的（购物车为二级页），共 18 个页面，订单状态机、优惠券适用范围、库存扣减与回补规则与后端一致。
 - `server/` + `web/` 是功能更完整的**服务端版**（v2.0.0，FastAPI + JSON 文件持久化，同源托管 Web SPA）。后端菜单数据是唯一数据源，通过 `scripts/sync_miniprogram_data.py` 同步生成 `miniprogram/data/menu.js` 与菜品图片。
-- 小程序端目前仍使用本地 Storage 数据层，尚未调用后端 `/api/**` 接口（支付为本地 mock）。
+- 小程序端为本地优先的混合数据层：本地 Storage 实现完整可离线运行；`miniprogram/config/rules.js` 的 `API_CONFIG.baseUrl` 配置后端地址后，菜单/地址/优惠券/收藏经 `/api/**` 刷新缓存、订单创建/支付/取消/流转/评价/售后优先调服务端（网络不可用自动兜底本地，业务错误原样提示）。支付仍为 mock 模式（服务端 `PAY_CONFIG.mode`）。
 
 ## 待办与说明
 

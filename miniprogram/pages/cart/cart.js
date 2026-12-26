@@ -254,12 +254,13 @@ Page({
   },
 
   // ---------- 优惠券选择 ----------
-  onOpenCoupon() {
+  async onOpenCoupon() {
     const checked = this._checkedItems || [];
     if (!checked.length) {
       ui.toast('请先勾选要结算的商品');
       return;
     }
+    await couponService.refreshCoupons();
     const options = couponService.listCouponOptions(checked, this.data.couponId);
     this.setData({ couponSheetVisible: true, couponOptions: options });
   },

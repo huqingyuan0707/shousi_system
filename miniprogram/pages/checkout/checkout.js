@@ -80,6 +80,16 @@ Page({
       this.setData({ address: addr });
     }
     this.refresh();
+    // 后端启用时后台刷新地址/优惠券/菜单缓存，成功后重算结算（未启用时为无操作）
+    addressService.refreshAddresses().then((ok) => {
+      if (ok) this.refresh();
+    });
+    couponService.refreshCoupons().then((ok) => {
+      if (ok) this.refresh();
+    });
+    menuService.refreshMenu().then((ok) => {
+      if (ok) this.refresh();
+    });
   },
 
   refresh() {
@@ -212,11 +222,12 @@ Page({
   },
 
   // ---------- 优惠券 ----------
-  onOpenCoupon() {
+  async onOpenCoupon() {
     if (!this._calcItems || !this._calcItems.length) {
       ui.toast('没有可结算的商品');
       return;
     }
+    await couponService.refreshCoupons();
     const options = couponService.listCouponOptions(this._calcItems, this.data.couponId);
     this.setData({ couponSheetVisible: true, couponOptions: options });
   },
@@ -258,7 +269,7 @@ Page({
   },
 
   // ---------- 提交订单 ----------
-  onSubmit() {
+  async onSubmit() {
     if (this.data.submitting) return;
     if (!this.guardLogin()) return;
     const d = this.data;
@@ -328,7 +339,7 @@ Page({
 
     let order;
     try {
-      order = orderService.createOrder({
+      order = await orderService.submitOrder({
         cart: this._checked,
         deliveryType: d.deliveryType,
         storeId: d.store.id,

@@ -20,6 +20,9 @@ Page({
 
   onShow() {
     this.refresh();
+    addressService.refreshAddresses().then((ok) => {
+      if (ok) this.refresh();
+    });
   },
 
   refresh() {

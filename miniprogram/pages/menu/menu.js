@@ -43,11 +43,17 @@ Page({
     cartTotalText: '0.00',
     cartTip: '',
     canCheckout: false,
-    loggedIn: true
+    loggedIn: true,
+    animatingDishId: '',
+    cartBump: false
   },
 
   onShow() {
     this.refreshAll();
+    // 后端启用时后台刷新菜单缓存，成功后以服务端库存/收藏为准重渲染
+    menuService.refreshMenu().then((ok) => {
+      if (ok) this.refreshAll();
+    });
   },
 
   refreshAll() {
@@ -198,8 +204,16 @@ Page({
       ui.toast((err && err.message) || '加购失败');
       return;
     }
+    this.playAddAnim(id);
     ui.toast('已加入购物车', 'success');
     this.refreshCart();
+  },
+
+  playAddAnim(id) {
+    this.setData({ animatingDishId: id, cartBump: true });
+    setTimeout(() => {
+      this.setData({ animatingDishId: '', cartBump: false });
+    }, 380);
   },
 
   onCartTap() {

@@ -9,6 +9,15 @@ const RULES = {
   maxQtyPerItem: 99 // 单个购物车条目最大数量
 };
 
+// 后端 API 接入配置：baseUrl 为空时全程走本地 Storage（演示/离线模式，行为不变）；
+// 填入后端地址（如 'http://127.0.0.1:8000'，真机需已备案域名或在开发者工具关闭域名校验）后自动优先调 /api/**。
+// mode: 'auto' 网络不可用时兜底本地实现（业务错误 detail 仍原样抛出）；'api' 严格模式不兜底。
+const API_CONFIG = {
+  baseUrl: '',
+  mode: 'auto',
+  timeoutMs: 8000
+};
+
 const STORES = [
   {
     id: 'guomao',
@@ -180,6 +189,7 @@ function statusText(order) {
 
 module.exports = {
   RULES,
+  API_CONFIG,
   STORES,
   STORE,
   PAY_CONFIG,

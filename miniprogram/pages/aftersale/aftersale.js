@@ -30,10 +30,10 @@ Page({
     this.load();
   },
 
-  load() {
+  async load() {
     this.setData({ loading: true, loadError: '' });
     try {
-      const order = orderService.getOrder(this._orderNo);
+      const order = await orderService.getOrderRemote(this._orderNo);
       if (!order) {
         this.setData({ loading: false, loadError: '订单不存在或已失效' });
         return;
@@ -81,7 +81,7 @@ Page({
     this.setData({ reason: v, reasonCount: v.length });
   },
 
-  onSubmit() {
+  async onSubmit() {
     if (this.data.submitting) return;
     if (!this.data.eligible) {
       ui.toast(this.data.ineligibleTip || '当前订单状态不支持申请售后');
@@ -94,7 +94,7 @@ Page({
     }
     this.setData({ submitting: true });
     try {
-      orderService.applyAfterSale(this._orderNo, { type: this.data.saleType, reason: reason });
+      await orderService.applyAfterSaleRemote(this._orderNo, { type: this.data.saleType, reason: reason });
     } catch (err) {
       this.setData({ submitting: false });
       ui.toast((err && err.message) || '提交失败，请重试');

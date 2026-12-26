@@ -31,7 +31,8 @@ Page({
     hotKeywords: HOT_KEYWORDS,
     history: [],
     results: [],
-    searched: false
+    searched: false,
+    animatingId: ''
   },
 
   onLoad(options) {
@@ -41,6 +42,9 @@ Page({
       this.setData({ keyword: kw });
       this.doSearch(kw);
     }
+    menuService.refreshMenu().then((ok) => {
+      if (ok && this.data.keyword) this.doSearch(this.data.keyword);
+    });
   },
 
   loadHistory() {
@@ -122,10 +126,18 @@ Page({
     }
     try {
       cartService.addToCart(dish, [], 1);
+      this.playAddAnim(id);
       ui.toast('已加入购物车', 'success');
     } catch (err) {
       ui.toast((err && err.message) || '加购失败');
     }
+  },
+
+  playAddAnim(id) {
+    this.setData({ animatingId: id });
+    setTimeout(() => {
+      this.setData({ animatingId: '' });
+    }, 380);
   },
 
   onGoMenu() {

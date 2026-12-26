@@ -768,3 +768,24 @@ page {
 .link {
   color: #c93a2b;
 }
+
+/* ---------- 加购动效 ---------- */
+@keyframes add-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.anim-add {
+  animation: add-pop 0.32s ease;
+}
+
+@keyframes cart-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+.anim-cart-bump {
+  animation: cart-bump 0.35s ease;
+}

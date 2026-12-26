@@ -64,6 +64,8 @@ function decorate(order) {
   };
 }
 
+const PAGE_SIZE = 10;
+
 Page({
   data: {
     filters: ORDER_FILTERS,
@@ -71,7 +73,11 @@ Page({
     orders: [],
     loading: true,
     loadError: '',
-    payingNo: ''
+    payingNo: '',
+    page: 1,
+    total: 0,
+    hasMore: false,
+    loadingMore: false
   },
 
   onShow() {
@@ -97,13 +103,44 @@ Page({
     this.setData({ activeFilter: id }, () => this.refresh());
   },
 
-  refresh() {
+  // 加载第一页：后端启用时先拉全量筛选结果合并进本地缓存，再客户端分页切片
+  async refresh() {
     try {
-      const list = orderService.listOrders(undefined, this.data.activeFilter).map(decorate);
-      this.setData({ orders: list, loading: false, loadError: '' });
+      await orderService.listOrdersRemote(undefined, this.data.activeFilter);
+      const res = orderService.listOrdersPage(undefined, this.data.activeFilter, 1, PAGE_SIZE);
+      this.setData({
+        orders: res.list.map(decorate),
+        loading: false,
+        loadError: '',
+        page: 1,
+        total: res.total,
+        hasMore: res.hasMore,
+        loadingMore: false
+      });
     } catch (err) {
       this.setData({ loading: false, loadError: (err && err.message) || '加载失败，请重试' });
     }
+  },
+
+  // 触底加载下一页
+  onReachBottom() {
+    if (!this.data.hasMore || this.data.loadingMore || this.data.loading) return;
+    this.setData({ loadingMore: true });
+    orderService
+      .listOrdersRemote(undefined, this.data.activeFilter)
+      .then(() => {
+        const next = this.data.page + 1;
+        const res = orderService.listOrdersPage(undefined, this.data.activeFilter, next, PAGE_SIZE);
+        this.setData({
+          orders: this.data.orders.concat(res.list.map(decorate)),
+          page: next,
+          hasMore: res.hasMore,
+          loadingMore: false
+        });
+      })
+      .catch(() => {
+        this.setData({ loadingMore: false });
+      });
   },
 
   onRetry() {
@@ -153,10 +190,10 @@ Page({
   },
 
   doCancel(order) {
-    ui.confirm('取消订单', '确定取消该订单吗？' + (order.paidAt ? '已支付金额将原路退回，优惠券一并退回。' : ''), '取消订单').then((ok) => {
+    ui.confirm('取消订单', '确定取消该订单吗？' + (order.paidAt ? '已支付金额将原路退回，优惠券一并退回。' : ''), '取消订单').then(async (ok) => {
       if (!ok) return;
       try {
-        const next = orderService.cancelOrder(order.orderNo);
+        const next = await orderService.cancelOrderRemote(order.orderNo);
         ui.toast(next.refundStatus === 'refunded' ? '订单已取消，已原路退款' : '订单已取消');
       } catch (err) {
         ui.toast((err && err.message) || '取消失败');

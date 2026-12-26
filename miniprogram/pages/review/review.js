@@ -41,10 +41,10 @@ Page({
     this.load();
   },
 
-  load() {
+  async load() {
     this.setData({ loading: true, loadError: '' });
     try {
-      const order = orderService.getOrder(this._orderNo);
+      const order = await orderService.getOrderRemote(this._orderNo);
       if (!order) {
         this.setData({ loading: false, loadError: '订单不存在或已失效', eligible: false });
         return;
@@ -124,7 +124,7 @@ Page({
     this.setData({ anonymous: !!e.detail.value });
   },
 
-  onSubmit() {
+  async onSubmit() {
     if (this.data.submitting) return;
     if (!this.data.eligible) {
       ui.toast(this.data.ineligibleTip || '当前订单暂不可评价');
@@ -136,7 +136,7 @@ Page({
     }
     this.setData({ submitting: true });
     try {
-      orderService.reviewOrder(this._orderNo, {
+      await orderService.reviewOrderRemote(this._orderNo, {
         rating: this.data.rating,
         taste: this.data.taste,
         packaging: this.data.packaging,

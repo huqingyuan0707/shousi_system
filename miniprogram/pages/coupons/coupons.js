@@ -20,6 +20,9 @@ Page({
 
   onShow() {
     this.refresh();
+    couponService.refreshCoupons().then((ok) => {
+      if (ok) this.refresh();
+    });
   },
 
   refresh() {
