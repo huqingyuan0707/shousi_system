@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 from .. import pricing
 from ..clock import today_str
 from ..config import format_yuan_number
-from ..data import COUPONS, get_coupon_by_id
 from ..errors import AppError
 from ..models import CouponWallet
 from ..seed import seed_coupon_wallet
+from . import catalog_service
 
 
 def is_expired(coupon: dict, today: str | None = None) -> bool:
@@ -45,7 +45,7 @@ def _decorate(coupon: dict, wallet: CouponWallet | None) -> dict:
 
 def list_coupons(db: Session, user_id: str, status: str | None = None) -> list:
     wallet = _wallet_map(db, user_id)
-    items = [_decorate(c, wallet.get(c["id"])) for c in COUPONS]
+    items = [_decorate(c, wallet.get(c["id"])) for c in catalog_service.list_coupons(db)]
     if status in ("available", "used", "expired"):
         items = [c for c in items if c["state"] == status]
     return items
@@ -60,7 +60,7 @@ def summary(db: Session, user_id: str) -> dict:
 
 
 def validate_for_use(db: Session, user_id: str, coupon_id: str, goods_amount: int, cart: list | None = None) -> dict:
-    coupon = get_coupon_by_id(coupon_id)
+    coupon = catalog_service.get_coupon(db, coupon_id)
     if not coupon:
         raise AppError("优惠券不存在")
     if is_expired(coupon):

@@ -1,4 +1,4 @@
-"""地址接口测试：与 miniprogram/tests/address.test.js 的规则一一对应。"""
+"""地址接口测试。"""
 from .conftest import ADDRESS
 
 

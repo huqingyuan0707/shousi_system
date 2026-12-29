@@ -1,0 +1,275 @@
+{
+  "scenario": "s2_read_auth",
+  "base": "http://127.0.0.1:8001",
+  "pass": false,
+  "reasons": [
+    "s2-30vu P95 928.4ms > 200ms",
+    "s2-60vu P95 2366.3ms > 500ms",
+    "s2-60vu 错误率 0.0234 >= 0.5%",
+    "s2-120vu P95 30624.3ms > 1000ms",
+    "s2-120vu 错误率 0.9959 >= 0.5%"
+  ],
+  "steps": [
+    {
+      "step": "s2-10vu",
+      "concurrency": 10,
+      "plannedDurationSec": 60,
+      "elapsedSec": 59.94,
+      "total": 8340,
+      "rps": 139.15,
+      "successRate": 1.0,
+      "errorRate": 0.0,
+      "fiveXx": 0,
+      "statusCounts": {
+        "200": 8340
+      },
+      "p50Ms": 64.6,
+      "p95Ms": 116.8,
+      "p99Ms": 264.1,
+      "maxMs": 980.4,
+      "kinds": {
+        "orders": {
+          "total": 4168,
+          "rps": 69.54,
+          "successCount": 4168,
+          "successRate": 1.0,
+          "errorRate": 0.0,
+          "fiveXx": 0,
+          "statusCounts": {
+            "200": 4168
+          },
+          "p50Ms": 61.6,
+          "p95Ms": 115.9,
+          "p99Ms": 275.2,
+          "maxMs": 980.4
+        },
+        "profile": {
+          "total": 4172,
+          "rps": 69.61,
+          "successCount": 4172,
+          "successRate": 1.0,
+          "errorRate": 0.0,
+          "fiveXx": 0,
+          "statusCounts": {
+            "200": 4172
+          },
+          "p50Ms": 68.0,
+          "p95Ms": 117.6,
+          "p99Ms": 238.2,
+          "maxMs": 769.5
+        }
+      },
+      "resources": {
+        "samples": 59,
+        "serverCpuPctAvg": 112.2,
+        "serverCpuPctMax": 129.6,
+        "serverRssMbMax": 106.5,
+        "mysqlCpuPctAvg": 18.8,
+        "mysqlCpuPctMax": 30.9,
+        "mysqlRssMbMax": 17.4,
+        "threadsConnectedAvg": 13.3,
+        "threadsConnectedMax": 16,
+        "threadsRunningMax": 2,
+        "maxUsedConnections": 21
+      },
+      "wallStart": 1798535693.3034039
+    },
+    {
+      "step": "s2-30vu",
+      "concurrency": 30,
+      "plannedDurationSec": 60,
+      "elapsedSec": 60.42,
+      "total": 5959,
+      "rps": 98.62,
+      "successRate": 1.0,
+      "errorRate": 0.0,
+      "fiveXx": 0,
+      "statusCounts": {
+        "200": 5959
+      },
+      "p50Ms": 193.2,
+      "p95Ms": 928.4,
+      "p99Ms": 1390.8,
+      "maxMs": 2454.0,
+      "kinds": {
+        "orders": {
+          "total": 2972,
+          "rps": 49.19,
+          "successCount": 2972,
+          "successRate": 1.0,
+          "errorRate": 0.0,
+          "fiveXx": 0,
+          "statusCounts": {
+            "200": 2972
+          },
+          "p50Ms": 186.8,
+          "p95Ms": 921.2,
+          "p99Ms": 1396.5,
+          "maxMs": 2454.0
+        },
+        "profile": {
+          "total": 2987,
+          "rps": 49.44,
+          "successCount": 2987,
+          "successRate": 1.0,
+          "errorRate": 0.0,
+          "fiveXx": 0,
+          "statusCounts": {
+            "200": 2987
+          },
+          "p50Ms": 200.8,
+          "p95Ms": 939.8,
+          "p99Ms": 1359.1,
+          "maxMs": 2408.0
+        }
+      },
+      "resources": {
+        "samples": 59,
+        "serverCpuPctAvg": 78.1,
+        "serverCpuPctMax": 98.9,
+        "serverRssMbMax": 107.3,
+        "mysqlCpuPctAvg": 11.5,
+        "mysqlCpuPctMax": 20.1,
+        "mysqlRssMbMax": 18.2,
+        "threadsConnectedAvg": 10,
+        "threadsConnectedMax": 10,
+        "threadsRunningMax": 1,
+        "maxUsedConnections": 21
+      },
+      "wallStart": 1798535754.7675917
+    },
+    {
+      "step": "s2-60vu",
+      "concurrency": 60,
+      "plannedDurationSec": 60,
+      "elapsedSec": 60.54,
+      "total": 2562,
+      "rps": 42.32,
+      "successRate": 0.9766,
+      "errorRate": 0.0234,
+      "fiveXx": 0,
+      "statusCounts": {
+        "200": 2502,
+        "0": 60
+      },
+      "p50Ms": 538.8,
+      "p95Ms": 2366.3,
+      "p99Ms": 30290.5,
+      "maxMs": 30301.7,
+      "kinds": {
+        "orders": {
+          "total": 1269,
+          "rps": 20.96,
+          "successCount": 1264,
+          "successRate": 0.9961,
+          "errorRate": 0.0039,
+          "fiveXx": 0,
+          "statusCounts": {
+            "0": 5,
+            "200": 1264
+          },
+          "p50Ms": 536.4,
+          "p95Ms": 2060.8,
+          "p99Ms": 3524.6,
+          "maxMs": 30068.3
+        },
+        "profile": {
+          "total": 1293,
+          "rps": 21.36,
+          "successCount": 1238,
+          "successRate": 0.9575,
+          "errorRate": 0.0425,
+          "fiveXx": 0,
+          "statusCounts": {
+            "200": 1238,
+            "0": 55
+          },
+          "p50Ms": 539.8,
+          "p95Ms": 3079.3,
+          "p99Ms": 30294.1,
+          "maxMs": 30301.7
+        }
+      },
+      "resources": {
+        "samples": 60,
+        "serverCpuPctAvg": 35.8,
+        "serverCpuPctMax": 102.2,
+        "serverRssMbMax": 117.9,
+        "mysqlCpuPctAvg": 5.5,
+        "mysqlCpuPctMax": 21.6,
+        "mysqlRssMbMax": 18.1,
+        "threadsConnectedAvg": 15.2,
+        "threadsConnectedMax": 20,
+        "threadsRunningMax": 1,
+        "maxUsedConnections": 21
+      },
+      "wallStart": 1798535816.7351623
+    },
+    {
+      "step": "s2-120vu",
+      "concurrency": 120,
+      "plannedDurationSec": 60,
+      "elapsedSec": 61.16,
+      "total": 241,
+      "rps": 3.94,
+      "successRate": 0.0041,
+      "errorRate": 0.9959,
+      "fiveXx": 0,
+      "statusCounts": {
+        "200": 1,
+        "0": 240
+      },
+      "p50Ms": 30501.5,
+      "p95Ms": 30624.3,
+      "p99Ms": 30642.1,
+      "maxMs": 30645.9,
+      "kinds": {
+        "orders": {
+          "total": 120,
+          "rps": 1.96,
+          "successCount": 0,
+          "successRate": 0.0,
+          "errorRate": 1.0,
+          "fiveXx": 0,
+          "statusCounts": {
+            "0": 120
+          },
+          "p50Ms": 30527.5,
+          "p95Ms": 30635.3,
+          "p99Ms": 30644.0,
+          "maxMs": 30645.9
+        },
+        "profile": {
+          "total": 121,
+          "rps": 1.98,
+          "successCount": 1,
+          "successRate": 0.0083,
+          "errorRate": 0.9917,
+          "fiveXx": 0,
+          "statusCounts": {
+            "200": 1,
+            "0": 120
+          },
+          "p50Ms": 30487.2,
+          "p95Ms": 30584.2,
+          "p99Ms": 30599.8,
+          "maxMs": 30603.5
+        }
+      },
+      "resources": {
+        "samples": 61,
+        "serverCpuPctAvg": 2.4,
+        "serverCpuPctMax": 74.1,
+        "serverRssMbMax": 132.9,
+        "mysqlCpuPctAvg": 0.2,
+        "mysqlCpuPctMax": 3.1,
+        "mysqlRssMbMax": 16.8,
+        "threadsConnectedAvg": 19.8,
+        "threadsConnectedMax": 20,
+        "threadsRunningMax": 0,
+        "maxUsedConnections": 21
+      },
+      "wallStart": 1798535878.7962763
+    }
+  ]
+}

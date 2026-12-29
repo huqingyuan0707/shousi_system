@@ -1,9 +1,11 @@
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = SERVER_DIR.parent
@@ -12,7 +14,12 @@ if str(SERVER_DIR) not in sys.path:
 
 from app import clock, config  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import Order  # noqa: E402
+from app.models import Base, Order  # noqa: E402
+
+TEST_DATABASE_URL = os.environ.get(
+    "SHOUSI_TEST_DATABASE_URL",
+    "mysql+pymysql://shousi:shousi@127.0.0.1:3307/shousi_test?charset=utf8mb4",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -24,9 +31,11 @@ def fast_pay(monkeypatch):
 
 
 @pytest.fixture()
-def app(tmp_path):
-    url = "sqlite:///" + (tmp_path / "test.db").resolve().as_posix()
-    return create_app(database_url=url, testing=True)
+def app():
+    engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+    return create_app(database_url=TEST_DATABASE_URL, testing=True)
 
 
 class AuthedClient:
@@ -49,7 +58,7 @@ class AuthedClient:
 
     def post(self, url, **kwargs):
         headers = kwargs.pop("headers", {})
-        merchant = "/reject" in url or url.endswith("/transition") or "/admin/" in url
+        merchant = kwargs.pop("merchant", "/reject" in url or url.endswith("/transition") or "/admin/" in url)
         headers = {**self._headers(merchant), **headers}
         return self._client.post(url, headers=headers, **kwargs)
 
@@ -91,9 +100,6 @@ class DbHelper:
         try:
             row = db.get(Order, order_no)
             row.pay_deadline = deadline
-            payload = dict(row.payload or {})
-            payload["payDeadline"] = deadline
-            row.payload = payload
             db.commit()
         finally:
             db.close()

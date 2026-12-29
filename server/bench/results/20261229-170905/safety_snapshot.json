@@ -1,0 +1,287 @@
+{
+  "db": "shousi_test",
+  "store_stock": [
+    {
+      "id": 13,
+      "store_id": "guomao",
+      "dish_id": "california",
+      "remaining": 18,
+      "on_sale": 1
+    },
+    {
+      "id": 6,
+      "store_id": "guomao",
+      "dish_id": "ebi",
+      "remaining": 15,
+      "on_sale": 1
+    },
+    {
+      "id": 18,
+      "store_id": "guomao",
+      "dish_id": "edamame",
+      "remaining": 20,
+      "on_sale": 1
+    },
+    {
+      "id": 7,
+      "store_id": "guomao",
+      "dish_id": "eel",
+      "remaining": 15,
+      "on_sale": 1
+    },
+    {
+      "id": 16,
+      "store_id": "guomao",
+      "dish_id": "eel-temaki",
+      "remaining": 14,
+      "on_sale": 1
+    },
+    {
+      "id": 3,
+      "store_id": "guomao",
+      "dish_id": "foie",
+      "remaining": 10,
+      "on_sale": 1
+    },
+    {
+      "id": 19,
+      "store_id": "guomao",
+      "dish_id": "matcha",
+      "remaining": 15,
+      "on_sale": 1
+    },
+    {
+      "id": 17,
+      "store_id": "guomao",
+      "dish_id": "miso",
+      "remaining": 30,
+      "on_sale": 1
+    },
+    {
+      "id": 1,
+      "store_id": "guomao",
+      "dish_id": "otoro",
+      "remaining": 12,
+      "on_sale": 1
+    },
+    {
+      "id": 20,
+      "store_id": "guomao",
+      "dish_id": "ramune",
+      "remaining": 6,
+      "on_sale": 1
+    },
+    {
+      "id": 5,
+      "store_id": "guomao",
+      "dish_id": "salmon-nigiri",
+      "remaining": 20,
+      "on_sale": 1
+    },
+    {
+      "id": 12,
+      "store_id": "guomao",
+      "dish_id": "salmon-roll",
+      "remaining": 14,
+      "on_sale": 1
+    },
+    {
+      "id": 9,
+      "store_id": "guomao",
+      "dish_id": "salmon-sashimi",
+      "remaining": 10,
+      "on_sale": 1
+    },
+    {
+      "id": 15,
+      "store_id": "guomao",
+      "dish_id": "salmon-temaki",
+      "remaining": 16,
+      "on_sale": 1
+    },
+    {
+      "id": 4,
+      "store_id": "guomao",
+      "dish_id": "sashimi-platter",
+      "remaining": 8,
+      "on_sale": 1
+    },
+    {
+      "id": 10,
+      "store_id": "guomao",
+      "dish_id": "sweet-shrimp-sashimi",
+      "remaining": 12,
+      "on_sale": 1
+    },
+    {
+      "id": 8,
+      "store_id": "guomao",
+      "dish_id": "tamago",
+      "remaining": 20,
+      "on_sale": 0
+    },
+    {
+      "id": 14,
+      "store_id": "guomao",
+      "dish_id": "tempura-roll",
+      "remaining": 12,
+      "on_sale": 1
+    },
+    {
+      "id": 11,
+      "store_id": "guomao",
+      "dish_id": "tuna-sashimi",
+      "remaining": 10,
+      "on_sale": 1
+    },
+    {
+      "id": 2,
+      "store_id": "guomao",
+      "dish_id": "uni",
+      "remaining": 0,
+      "on_sale": 1
+    },
+    {
+      "id": 33,
+      "store_id": "wangjing",
+      "dish_id": "california",
+      "remaining": 18,
+      "on_sale": 1
+    },
+    {
+      "id": 26,
+      "store_id": "wangjing",
+      "dish_id": "ebi",
+      "remaining": 15,
+      "on_sale": 1
+    },
+    {
+      "id": 38,
+      "store_id": "wangjing",
+      "dish_id": "edamame",
+      "remaining": 20,
+      "on_sale": 1
+    },
+    {
+      "id": 27,
+      "store_id": "wangjing",
+      "dish_id": "eel",
+      "remaining": 15,
+      "on_sale": 1
+    },
+    {
+      "id": 36,
+      "store_id": "wangjing",
+      "dish_id": "eel-temaki",
+      "remaining": 14,
+      "on_sale": 1
+    },
+    {
+      "id": 23,
+      "store_id": "wangjing",
+      "dish_id": "foie",
+      "remaining": 10,
+      "on_sale": 1
+    },
+    {
+      "id": 39,
+      "store_id": "wangjing",
+      "dish_id": "matcha",
+      "remaining": 15,
+      "on_sale": 1
+    },
+    {
+      "id": 37,
+      "store_id": "wangjing",
+      "dish_id": "miso",
+      "remaining": 30,
+      "on_sale": 1
+    },
+    {
+      "id": 21,
+      "store_id": "wangjing",
+      "dish_id": "otoro",
+      "remaining": 12,
+      "on_sale": 1
+    },
+    {
+      "id": 40,
+      "store_id": "wangjing",
+      "dish_id": "ramune",
+      "remaining": 6,
+      "on_sale": 1
+    },
+    {
+      "id": 25,
+      "store_id": "wangjing",
+      "dish_id": "salmon-nigiri",
+      "remaining": 20,
+      "on_sale": 1
+    },
+    {
+      "id": 32,
+      "store_id": "wangjing",
+      "dish_id": "salmon-roll",
+      "remaining": 14,
+      "on_sale": 1
+    },
+    {
+      "id": 29,
+      "store_id": "wangjing",
+      "dish_id": "salmon-sashimi",
+      "remaining": 10,
+      "on_sale": 1
+    },
+    {
+      "id": 35,
+      "store_id": "wangjing",
+      "dish_id": "salmon-temaki",
+      "remaining": 16,
+      "on_sale": 1
+    },
+    {
+      "id": 24,
+      "store_id": "wangjing",
+      "dish_id": "sashimi-platter",
+      "remaining": 8,
+      "on_sale": 1
+    },
+    {
+      "id": 30,
+      "store_id": "wangjing",
+      "dish_id": "sweet-shrimp-sashimi",
+      "remaining": 12,
+      "on_sale": 1
+    },
+    {
+      "id": 28,
+      "store_id": "wangjing",
+      "dish_id": "tamago",
+      "remaining": 20,
+      "on_sale": 0
+    },
+    {
+      "id": 34,
+      "store_id": "wangjing",
+      "dish_id": "tempura-roll",
+      "remaining": 12,
+      "on_sale": 1
+    },
+    {
+      "id": 31,
+      "store_id": "wangjing",
+      "dish_id": "tuna-sashimi",
+      "remaining": 10,
+      "on_sale": 1
+    },
+    {
+      "id": 22,
+      "store_id": "wangjing",
+      "dish_id": "uni",
+      "remaining": 0,
+      "on_sale": 1
+    }
+  ],
+  "orders": 0,
+  "users": 3
+}

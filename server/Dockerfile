@@ -4,7 +4,7 @@ WORKDIR /app
 COPY server/requirements.txt /app/server/requirements.txt
 RUN pip install --no-cache-dir -r /app/server/requirements.txt
 COPY server /app/server
-COPY web /app/web
+COPY apps/client/src/assets /app/apps/client/src/assets
 WORKDIR /app/server
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000

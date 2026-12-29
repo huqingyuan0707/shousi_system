@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { View, Input, Button } from '@tarojs/components'
+import { View, Text, Input, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { api } from '../../services/api'
+import NavBar from '../../components/NavBar'
+import Icon from '../../components/Icon'
 
 const TYPES = ['仅退款', '退货退款', '补发餐品']
 
@@ -19,9 +21,19 @@ export default function AftersalePage() {
     }
   }
   return (
-    <View className='page'>
+    <View className='page subpage'>
+      <NavBar title='申请售后' subtitle={orderNo ? '订单 ' + orderNo : ''} />
       <View className='card'>
-        {TYPES.map((t) => <View key={t} onClick={() => setType(t)}>{type === t ? '● ' : '○ '}{t}</View>)}
+        <View className='card-title'><Icon name='refresh' />售后类型</View>
+        {TYPES.map((t) => (
+          <View key={t} className={type === t ? 'option-row active' : 'option-row'} onClick={() => setType(t)}>
+            <Text>{t}</Text>
+            <View className='radio'><Icon name='check' /></View>
+          </View>
+        ))}
+      </View>
+      <View className='card'>
+        <View className='card-title'><Icon name='edit' />申请说明</View>
         <Input className='input' value={reason} onInput={(e) => setReason(e.detail.value)} placeholder='请填写售后原因' />
       </View>
       <Button className='btn block' onClick={submit}>提交申请</Button>

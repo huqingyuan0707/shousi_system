@@ -19,15 +19,12 @@ def database_url() -> str:
     env = os.environ.get("DATABASE_URL") or os.environ.get("SHOUSI_DATABASE_URL")
     if env:
         return env
-    path = os.environ.get("SHOUSI_DB_PATH")
-    if path:
-        # 兼容旧测试传入的文件路径：落到同目录 sqlite
-        p = Path(path)
-        if p.suffix == ".json":
-            p = p.with_suffix(".db")
-        return "sqlite:///" + p.resolve().as_posix()
-    sqlite_path = SERVER_DIR / "data" / "shousi.db"
-    return "sqlite:///" + sqlite_path.resolve().as_posix()
+    user = os.environ.get("MYSQL_USER") or "shousi"
+    password = os.environ.get("MYSQL_PASSWORD") or "shousi"
+    host = os.environ.get("MYSQL_HOST") or "127.0.0.1"
+    port = os.environ.get("MYSQL_PORT") or "3307"
+    name = os.environ.get("MYSQL_DATABASE") or "shousi"
+    return f"mysql+pymysql://{user}:{password}@{host}:{port}/{name}?charset=utf8mb4"
 
 
 def redis_url() -> str:

@@ -16,8 +16,8 @@ def test_coupon_list_and_counts(client):
     assert len(data["coupons"]) == 3
     c128 = next(c for c in data["coupons"] if c["id"] == "c128")
     assert c128["state"] == "available"
-    assert c128["amount"] == 1200
-    assert c128["thresholdText"] == "满 128 元可用"
+    assert c128["amount"] == 600
+    assert c128["thresholdText"] == "满 64 元可用"
 
     available = client.get("/api/coupons", params={"status": "available"}).json()["coupons"]
     assert [c["id"] for c in available] == ["c128", "c68"]
@@ -28,18 +28,18 @@ def test_coupon_list_and_counts(client):
 
 
 def test_coupon_applied_when_creating_order(client):
-    # 蓝鳍大腹手握寿司 2 贯 ×2 = 15200，满足满 128 减 12
+    # 蓝鳍大腹手握寿司 2 贯 ×2 = 7600，满足满 64 减 6
     order = _create(
         client,
         [{"dishId": "otoro", "selections": [{"groupId": "portion", "optionId": "p2"}], "qty": 2}],
         couponId="c128",
     )
-    assert order["goodsAmount"] == 15200
+    assert order["goodsAmount"] == 7600
     assert order["couponId"] == "c128"
-    assert order["couponTitle"] == "满 128 减 12"
-    assert order["couponDiscount"] == 1200
-    assert order["deliveryFee"] == 0  # 已满 68 免配送
-    assert order["totalAmount"] == 14000
+    assert order["couponTitle"] == "满 64 减 6"
+    assert order["couponDiscount"] == 600
+    assert order["deliveryFee"] == 0  # 已满 34 免配送
+    assert order["totalAmount"] == 7000
 
     counts = client.get("/api/coupons").json()["counts"]
     assert counts == {"available": 1, "used": 1, "expired": 1}
@@ -69,13 +69,13 @@ def test_coupon_released_on_cancel_and_timeout(client, db):
 
 
 def test_coupon_validation_errors(client):
-    # 门槛不足：鹅肝手握 4600 < 12800
+    # 门槛不足：鹅肝手握 2300 < 6400
     res = client.post(
         "/api/orders",
         json={"cart": [{"dishId": "foie", "qty": 1}], "deliveryType": "delivery", "address": ADDRESS, "couponId": "c128"},
     )
     assert res.status_code == 400
-    assert res.json()["detail"] == "未达到优惠券使用门槛（满 128 元可用）"
+    assert res.json()["detail"] == "未达到优惠券使用门槛（满 64 元可用）"
 
     # 已过期
     res = client.post(
@@ -114,13 +114,13 @@ def test_used_coupon_cannot_be_reused(client):
 
 
 def test_smaller_coupon_threshold(client):
-    # 三文鱼手握寿司 2800 ×3 = 8400 满足满 68 减 6（不满足满 128）
+    # 三文鱼手握寿司 1400 ×3 = 4200 满足满 34 减 3（不满足满 64）
     order = _create(
         client,
         [{"dishId": "salmon-nigiri", "qty": 3}],
         couponId="c68",
     )
-    assert order["goodsAmount"] == 8400
-    assert order["couponDiscount"] == 600
+    assert order["goodsAmount"] == 4200
+    assert order["couponDiscount"] == 300
     assert order["deliveryFee"] == 0
-    assert order["totalAmount"] == 7800
+    assert order["totalAmount"] == 3900

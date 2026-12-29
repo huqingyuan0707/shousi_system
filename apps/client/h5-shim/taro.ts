@@ -60,11 +60,12 @@ const Taro = {
     return Promise.resolve()
   },
   showToast({ title }: { title: string }) {
+    document.querySelectorAll('.h5-toast').forEach((n) => n.remove())
     const el = document.createElement('div')
+    el.className = 'h5-toast'
     el.textContent = title
-    el.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1f1d1b;color:#fff;padding:8px 14px;border-radius:8px;z-index:99'
     document.body.appendChild(el)
-    setTimeout(() => el.remove(), 1600)
+    setTimeout(() => el.remove(), 1800)
   },
   login: async () => ({ code: 'h5-mock-code' }),
   makePhoneCall: async ({ phoneNumber }: { phoneNumber: string }) => {

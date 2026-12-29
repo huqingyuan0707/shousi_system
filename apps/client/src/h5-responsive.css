@@ -1,0 +1,66 @@
+html {
+  font-size: clamp(42px, 13.333333vw, 64px);
+  -webkit-text-size-adjust: 100%;
+  background: #e6dccb;
+  width: 100%;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+body {
+  margin: 0;
+  width: 100%;
+  font-size: 0.28rem;
+  line-height: 1.5;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 251, 242, 0.9), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(228, 214, 192, 0.9), transparent 50%),
+    #e6dccb;
+}
+
+#root {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  position: relative;
+  background: #f5efe4;
+  box-shadow: 0 0 90px rgba(45, 30, 12, 0.16);
+  overflow-x: clip;
+}
+
+/* 带底部 Tab 的页面：预留悬浮 Tab 栏高度 */
+.h5-has-tabbar .page {
+  padding-bottom: calc(1.95rem + env(safe-area-inset-bottom));
+}
+
+.h5-has-tabbar .menu-page {
+  height: 100dvh;
+  padding-bottom: calc(1.56rem + env(safe-area-inset-bottom));
+}
+
+.h5-has-tabbar .cart-bar {
+  bottom: calc(1.56rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 480px) {
+  html,
+  body {
+    background: #f5efe4;
+  }
+
+  #root {
+    box-shadow: none;
+  }
+}

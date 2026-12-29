@@ -23,15 +23,16 @@ export default defineAppConfig({
   ],
   window: {
     backgroundTextStyle: 'dark',
-    navigationBarBackgroundColor: '#1f1d1b',
+    navigationBarBackgroundColor: '#1a1612',
     navigationBarTitleText: '鮨 · 松本',
     navigationBarTextStyle: 'white',
-    backgroundColor: '#f7f3ec'
+    backgroundColor: '#f5efe4'
   },
   tabBar: {
-    color: '#8a857e',
-    selectedColor: '#b4452f',
-    backgroundColor: '#ffffff',
+    color: '#8b7f70',
+    selectedColor: '#b43c28',
+    backgroundColor: '#fffdf8',
+    borderStyle: 'white',
     list: [
       { pagePath: 'pages/menu/index', text: '点餐' },
       { pagePath: 'pages/orders/index', text: '订单' },

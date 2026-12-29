@@ -70,8 +70,14 @@ def current_user(request: Request, db: Session = Depends(get_db_session)) -> Use
 def optional_user(request: Request, db: Session = Depends(get_db_session)) -> User | None:
     token = _bearer(request)
     if token:
-        data = decode_token(token)
-        return _load_user(db, data.get("sub") or "")
+        try:
+            data = decode_token(token)
+            user = db.get(User, data.get("sub") or "")
+            if user:
+                return user
+        except AppError:
+            pass
+        # 过期或失效的旧 token 不影响公开接口，按游客处理
     if not require_auth() or getattr(request.app.state, "auth_optional", False):
         return db.get(User, DEMO_USER_ID)
     return None

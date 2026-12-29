@@ -4,6 +4,25 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
+  css: {
+    postcss: {
+      plugins: [
+        {
+          postcssPlugin: 'taro-design-px-to-rem',
+          Declaration(decl) {
+            const file = decl.source?.input?.file || ''
+            if (file.endsWith('h5-responsive.css')) return
+            if (!decl.value || !decl.value.includes('px')) return
+            decl.value = decl.value.replace(/(-?\d+(?:\.\d+)?)px\b/g, (match, num) => {
+              const n = parseFloat(num)
+              if (Math.abs(n) <= 1) return match
+              return `${Number((n / 100).toFixed(4))}rem`
+            })
+          }
+        }
+      ]
+    }
+  },
   resolve: {
     dedupe: ['react', 'react-dom'],
     alias: {

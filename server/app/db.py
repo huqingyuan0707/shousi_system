@@ -1,4 +1,4 @@
-"""数据库引擎与会话。默认 SQLite，生产通过 DATABASE_URL 使用 PostgreSQL。"""
+"""数据库引擎与会话。默认连接本机 MySQL，测试可显式传入独立库。"""
 from __future__ import annotations
 
 from sqlalchemy import create_engine, event
@@ -13,11 +13,13 @@ _SessionLocal = None
 
 
 def make_engine(url: str):
-    kwargs = {"future": True}
+    kwargs = {"future": True, "pool_pre_ping": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
         if ":memory:" in url:
             kwargs["poolclass"] = StaticPool
+    elif url.startswith("mysql"):
+        kwargs["connect_args"] = {"charset": "utf8mb4"}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
 
@@ -35,6 +37,13 @@ def init_engine(url: str | None = None):
     _engine = make_engine(url or default_database_url())
     _SessionLocal = sessionmaker(bind=_engine, autoflush=False, autocommit=False, future=True, expire_on_commit=False)
     Base.metadata.create_all(_engine)
+    from .schema import ensure_schema
+
+    db = _SessionLocal()
+    try:
+        ensure_schema(_engine, db)
+    finally:
+        db.close()
     return _engine
 
 

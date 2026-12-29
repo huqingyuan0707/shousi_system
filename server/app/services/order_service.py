@@ -15,9 +15,7 @@ from ..config import (
     DELIVERY_TYPE,
     ORDER_STATUS,
     REFUND_STATUS_TEXT,
-    RULES,
     STATUS_TEXT,
-    STORES,
     TRANSITIONS,
     format_yuan_number,
     status_text,
@@ -25,7 +23,9 @@ from ..config import (
 from ..errors import AppError
 from ..hours import is_open_now, is_valid_slot
 from ..models import Order, Payment, User
+from ..schema import apply_order_fields, order_to_dict
 from . import address_service
+from . import catalog_service
 from . import coupon_service
 from . import payment
 from . import stock_service
@@ -78,9 +78,9 @@ def gen_order_no(ts: int, db: Session) -> str:
 
 def _gen_pickup_code(db: Session) -> str:
     used = {
-        (row.payload or {}).get("pickupCode")
+        row.pickup_code or order_to_dict(row).get("pickupCode")
         for row in db.query(Order).all()
-        if (row.payload or {}).get("pickupCode")
+        if (row.pickup_code or order_to_dict(row).get("pickupCode"))
         and row.status not in (ORDER_STATUS["COMPLETED"], ORDER_STATUS["CANCELLED"], ORDER_STATUS["CLOSED"])
     }
     for _ in range(30):
@@ -90,10 +90,8 @@ def _gen_pickup_code(db: Session) -> str:
     return str(random.randint(1000, 9999))
 
 
-def resolve_store(store_id) -> dict:
-    if not store_id:
-        return STORES[0]
-    store = next((s for s in STORES if s.get("id") == store_id), None)
+def resolve_store(db: Session, store_id) -> dict:
+    store = catalog_service.get_store(db, store_id)
     if not store:
         raise AppError("门店不存在")
     return store
@@ -118,20 +116,15 @@ def _save(db: Session, payload: dict) -> dict:
             status=payload["status"],
             created_at=payload["createdAt"],
             pay_deadline=payload.get("payDeadline") or 0,
-            payload=payload,
         )
         db.add(row)
-    else:
-        row.status = payload["status"]
-        row.pay_deadline = payload.get("payDeadline") or 0
-        row.payload = payload
-        row.store_id = payload.get("storeId") or row.store_id
+    apply_order_fields(row, payload)
     db.flush()
     return payload
 
 
 def _expire_row(db: Session, row: Order, ts: int) -> Order:
-    payload = dict(row.payload or {})
+    payload = order_to_dict(row)
     if row.status == ORDER_STATUS["PENDING_PAY"] and ts >= (row.pay_deadline or payload.get("payDeadline") or 0):
         payload.update({"status": ORDER_STATUS["CLOSED"], "closedAt": ts, "updatedAt": ts})
         coupon_service.release_for_order(db, row.user_id, row.order_no)
@@ -165,7 +158,7 @@ def _query_orders(db: Session, user_id: str | None, filter_id: str) -> list[dict
     rows = q.order_by(Order.created_at.desc()).all()
     result = []
     for row in rows:
-        payload = dict(row.payload or {})
+        payload = order_to_dict(row)
         payload["status"] = row.status
         if match_filter(payload, filter_id):
             result.append(_present(payload))
@@ -189,11 +182,76 @@ def list_orders(db: Session, user_id: str, filter_id: str = "all", page: int | N
     }
 
 
-def list_all_orders(db: Session, filter_id: str = "all", store_id: str | None = None) -> list:
+def list_all_orders(db: Session, filter_id: str = "all", store_id: str | None = None, keyword: str | None = None) -> list:
     items = _query_orders(db, None, filter_id)
     if store_id:
         items = [o for o in items if o.get("storeId") == store_id]
+    text = str(keyword or "").strip().lower()
+    if text:
+        items = [
+            o
+            for o in items
+            if text in str(o.get("orderNo") or "").lower()
+            or text in str(o.get("pickupCode") or "").lower()
+            or text in str((o.get("contact") or {}).get("name") or "").lower()
+            or text in str((o.get("address") or {}).get("name") or "").lower()
+            or text in str((o.get("address") or {}).get("phone") or "").lower()
+            or text in str((o.get("contact") or {}).get("phone") or "").lower()
+        ]
     return items
+
+
+def find_pickup_order(db: Session, pickup_code: str, store_id: str | None = None) -> dict | None:
+    code = str(pickup_code or "").strip()
+    if not code:
+        return None
+    matches = [order for order in list_all_orders(db, "all", store_id) if str(order.get("pickupCode") or "") == code]
+    waiting = [order for order in matches if order.get("status") == "WAITING_PICKUP"]
+    if waiting:
+        return waiting[0]
+    return matches[0] if matches else None
+
+
+def admin_overview(db: Session, store_id: str | None = None) -> dict:
+    orders = list_all_orders(db, "all", store_id)
+    ts = now_ms()
+    day = datetime.fromtimestamp(ts / 1000)
+    start = int(datetime(day.year, day.month, day.day).timestamp() * 1000)
+    today = [o for o in orders if int(o.get("createdAt") or 0) >= start]
+    paid_today = [o for o in today if o.get("paidAt") and o.get("status") not in ("CANCELLED", "CLOSED")]
+    pending_sales = [s for s in list_after_sales(db) if s.get("status") == "pending" and (not store_id or s.get("storeId") == store_id)]
+    counts = {
+        "pendingPay": 0,
+        "pendingAccept": 0,
+        "making": 0,
+        "waitingPickup": 0,
+        "delivering": 0,
+        "completed": 0,
+        "closed": 0,
+    }
+    mapping = {
+        "PENDING_PAY": "pendingPay",
+        "PENDING_ACCEPT": "pendingAccept",
+        "MAKING": "making",
+        "WAITING_PICKUP": "waitingPickup",
+        "DELIVERING": "delivering",
+        "COMPLETED": "completed",
+        "CANCELLED": "closed",
+        "CLOSED": "closed",
+    }
+    for order in orders:
+        key = mapping.get(order.get("status") or "")
+        if key:
+            counts[key] += 1
+    return {
+        "storeId": store_id,
+        "todayOrderCount": len(today),
+        "todayPaidCount": len(paid_today),
+        "todayRevenue": sum(int(o.get("totalAmount") or 0) for o in paid_today),
+        "pendingAfterSales": len(pending_sales),
+        "counts": counts,
+        "recentOrders": orders[:8],
+    }
 
 
 def get_order(db: Session, order_no: str, user_id: str | None = None, merchant: bool = False):
@@ -203,7 +261,7 @@ def get_order(db: Session, order_no: str, user_id: str | None = None, merchant: 
         return None
     if not merchant and user_id and row.user_id != user_id:
         return None
-    payload = dict(row.payload or {})
+    payload = order_to_dict(row)
     payload["status"] = row.status
     return _present(payload)
 
@@ -219,7 +277,7 @@ def create_order(db: Session, user: User, params: dict | None) -> dict:
         raise AppError("购物车为空，请先选择菜品")
 
     delivery_type = DELIVERY_TYPE["PICKUP"] if p.get("deliveryType") == DELIVERY_TYPE["PICKUP"] else DELIVERY_TYPE["DELIVERY"]
-    store = resolve_store(p.get("storeId"))
+    store = resolve_store(db, p.get("storeId"))
     if not is_open_now(store, ts):
         raise AppError("门店已打烊，营业时间 " + str(store.get("businessHours") or ""))
     if delivery_type == DELIVERY_TYPE["DELIVERY"] and not store.get("supportsDelivery", True):
@@ -251,22 +309,22 @@ def create_order(db: Session, user: User, params: dict | None) -> dict:
     try:
         stock = stock_service.stock_map(db, store["id"])
         sale = stock_service.on_sale_map(db, store["id"])
-        cart = cart_util.cart_from_raw(raw_cart, stock)
+        dishes = catalog_service.dish_map(db)
+        cart = cart_util.cart_from_raw(raw_cart, stock, dishes)
         if not cart:
             raise AppError("购物车为空，请先选择菜品")
         for it in cart:
             if sale.get(it["dishId"]) is False:
-                from ..data import get_dish_by_id
-
-                dish = get_dish_by_id(it["dishId"])
+                dish = dishes.get(it["dishId"])
                 raise AppError("商品「" + ((dish or {}).get("name") or it["dishId"]) + "」已下架")
 
-        base_amounts = pricing.calc_order_amounts(cart, delivery_type)
+        rules = catalog_service.get_rules(db)
+        base_amounts = pricing.calc_order_amounts(cart, delivery_type, rules=rules)
         if not base_amounts["canCheckout"]:
             if base_amounts["minOrderShortfall"] > 0:
                 raise AppError(
                     "外卖配送满 "
-                    + format_yuan_number(RULES["minOrderAmount"])
+                    + format_yuan_number(rules["minOrderAmount"])
                     + " 元起送，还差 "
                     + format_yuan_number(base_amounts["minOrderShortfall"])
                     + " 元"
@@ -277,7 +335,7 @@ def create_order(db: Session, user: User, params: dict | None) -> dict:
         if p.get("couponId"):
             coupon = coupon_service.validate_for_use(db, user.id, str(p.get("couponId")), base_amounts["goodsAmount"], cart)
 
-        amounts = pricing.calc_order_amounts(cart, delivery_type, coupon)
+        amounts = pricing.calc_order_amounts(cart, delivery_type, coupon, rules=rules)
         order = {
             "orderNo": gen_order_no(ts, db),
             "userId": user.id,
@@ -326,7 +384,7 @@ def create_order(db: Session, user: User, params: dict | None) -> dict:
             "remark": remark,
             "createdAt": ts,
             "estimatedAt": ts + estimate_minutes * 60 * 1000,
-            "payDeadline": ts + RULES["payTimeoutMinutes"] * 60 * 1000,
+            "payDeadline": ts + rules["payTimeoutMinutes"] * 60 * 1000,
             "paidAt": None,
             "acceptedAt": None,
             "pickupReadyAt": None,
@@ -361,7 +419,7 @@ def _load_owned(db: Session, order_no: str, user_id: str | None, merchant: bool 
         raise AppError("订单不存在", 404)
     if not merchant and user_id and row.user_id != user_id:
         raise AppError("订单不存在", 404)
-    payload = dict(row.payload or {})
+    payload = order_to_dict(row)
     payload["status"] = row.status
     return row, payload
 
@@ -427,7 +485,7 @@ async def pay_order(
 
         pay_ts = now_ms(pay_time) if pay_time is not None else (ts if now is not None else now_ms())
         db.refresh(row)
-        latest = dict(row.payload or {})
+        latest = order_to_dict(row)
         latest["status"] = row.status
         if latest["status"] != ORDER_STATUS["PENDING_PAY"]:
             cache.delete(idem_key)
@@ -672,7 +730,7 @@ def apply_after_sale(db: Session, user: User, order_no: str, params: dict | None
 def list_after_sales(db: Session) -> list:
     items = []
     for row in db.query(Order).order_by(Order.created_at.desc()).all():
-        payload = dict(row.payload or {})
+        payload = order_to_dict(row)
         sale = payload.get("afterSale")
         if sale:
             items.append({"orderNo": row.order_no, "userId": row.user_id, "storeId": row.store_id, **sale})
@@ -683,7 +741,7 @@ def review_after_sale(db: Session, sale_id: str, decision: str, note: str | None
     if decision not in ("approved", "rejected"):
         raise AppError("请选择同意或拒绝")
     for row in db.query(Order).all():
-        payload = dict(row.payload or {})
+        payload = order_to_dict(row)
         sale = payload.get("afterSale") or {}
         if sale.get("id") != sale_id:
             continue

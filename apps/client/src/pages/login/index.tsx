@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View, Input, Button } from '@tarojs/components'
+import { View, Text, Input, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { api } from '../../services/api'
 import { useSession } from '../../store/session'
@@ -36,13 +36,21 @@ export default function LoginPage() {
   }
 
   return (
-    <View className='page'>
-      <View className='card'>
-        <View>欢迎来到 鮨 · 松本</View>
-        <View className='muted tiny'>登录后同步订单、优惠券与地址</View>
-        <Input className='input' value={nickname} maxlength={20} onInput={(e) => setNickname(e.detail.value)} placeholder='请输入昵称' />
+    <View className='login-page'>
+      <View className='login-brand'>
+        <View className='login-seal'>鮨</View>
+        <Text className='login-title'>鮨 · 松本</Text>
+        <Text className='login-en'>SUSHI MATSUMOTO</Text>
       </View>
-      <Button className='btn block' onClick={onLogin}>登录</Button>
+      <View className='login-card'>
+        <View className='login-welcome'>欢迎入席</View>
+        <Text className='login-desc'>登录后同步订单、优惠券与地址，享会员专属权益</Text>
+        <Input className='input' value={nickname} maxlength={20} onInput={(e) => setNickname(e.detail.value)} placeholder='请输入昵称' />
+        <View className='form-actions'>
+          <Button className='btn block' onClick={onLogin}>登录</Button>
+        </View>
+      </View>
+      <Text className='login-tip'>当日鲜鱼 · 按份现做 · 现握即食</Text>
     </View>
   )
 }

@@ -1,0 +1,58 @@
+{
+  "scenario": "s0_smoke",
+  "pass": true,
+  "base": "http://127.0.0.1:8001",
+  "nickname": "压测_20261229170905",
+  "userId": "u4bc20bc0257e4d51",
+  "checks": [
+    {
+      "check": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "latencyMs": 50.17
+    },
+    {
+      "check": "meta",
+      "method": "GET",
+      "path": "/api/meta?storeId=guomao",
+      "status": 200,
+      "latencyMs": 12.64
+    },
+    {
+      "check": "menu_with_token",
+      "method": "GET",
+      "path": "/api/menu?storeId=guomao",
+      "status": 200,
+      "latencyMs": 18.03
+    },
+    {
+      "check": "profile",
+      "method": "GET",
+      "path": "/api/profile",
+      "status": 200,
+      "latencyMs": 17.91
+    },
+    {
+      "check": "orders_list",
+      "method": "GET",
+      "path": "/api/orders?status=all&page=1&pageSize=10",
+      "status": 200,
+      "latencyMs": 18.69
+    },
+    {
+      "check": "create_order",
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 200,
+      "latencyMs": 21.22
+    },
+    {
+      "check": "order_detail",
+      "method": "GET",
+      "path": "/api/orders/SS202612291710289431",
+      "status": 200,
+      "latencyMs": 9.77
+    }
+  ]
+}

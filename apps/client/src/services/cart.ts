@@ -5,6 +5,7 @@ const KEY = 'shousi:cart:v3'
 export type CartItem = {
   key: string
   dishId: string
+  categoryId?: string
   name: string
   image: string
   specText: string
@@ -60,6 +61,7 @@ export function addToCart(dish: any, selections: { groupId: string; optionId: st
     items.push({
       key,
       dishId: dish.id,
+      categoryId: dish.categoryId,
       name: dish.name,
       image: dish.image,
       specText,

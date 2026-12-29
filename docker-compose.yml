@@ -1,19 +1,21 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  mysql:
+    image: mysql:8.0
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     environment:
-      POSTGRES_USER: shousi
-      POSTGRES_PASSWORD: shousi
-      POSTGRES_DB: shousi
+      MYSQL_ROOT_PASSWORD: shousi
+      MYSQL_DATABASE: shousi
+      MYSQL_USER: shousi
+      MYSQL_PASSWORD: shousi
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mysqldata:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shousi"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ushousi", "-pshousi"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -30,7 +32,7 @@ services:
       context: .
       dockerfile: server/Dockerfile
     environment:
-      DATABASE_URL: postgresql+psycopg://shousi:shousi@postgres:5432/shousi
+      DATABASE_URL: mysql+pymysql://shousi:shousi@mysql:3306/shousi?charset=utf8mb4
       REDIS_URL: redis://redis:6379/0
       SHOUSI_JWT_SECRET: change-me-in-production-please-32b
       SHOUSI_PAY_MODE: mock
@@ -38,7 +40,7 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -46,5 +48,5 @@ services:
       - uploads:/app/server/data/uploads
 
 volumes:
-  pgdata:
+  mysqldata:
   uploads:

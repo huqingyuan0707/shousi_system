@@ -1,13 +1,12 @@
 """购物车纯函数：条目按「菜品 + 规格组合」合并。
 
-与 miniprogram/utils/cart.js 保持一致。
+与用户端购物车合并规则保持一致。
 """
 from __future__ import annotations
 
 import math
 
 from .config import RULES
-from .data import get_dish_by_id
 from .errors import AppError
 from .pricing import calc_unit_price, default_option_id
 
@@ -83,6 +82,7 @@ def create_cart_item(dish: dict | None, selections, qty=None) -> dict:
     return {
         "key": build_key(dish["id"], normalized),
         "dishId": dish["id"],
+        "categoryId": dish.get("categoryId"),
         "name": dish["name"],
         "image": dish.get("image") or "",
         "selections": normalized,
@@ -143,17 +143,19 @@ def count_dish(cart, dish_id: str) -> int:
     return sum((i.get("qty") or 0) for i in (cart or []) if i.get("dishId") == dish_id)
 
 
-def cart_from_raw(raw_items, stock_map: dict | None = None) -> list:
+def cart_from_raw(raw_items, stock_map: dict | None = None, dishes: dict | None = None) -> list:
     """把接口传入的 [{dishId, selections, qty}] 规整为购物车条目列表。
 
     价格、名称、规格文案全部按服务端菜单重新计算，不信任客户端传入的任何金额或文案。
     stock_map（菜品 id -> 剩余库存）用于校验合并后的累计数量不超过库存。
+    dishes 为菜品 id -> 菜品字典，必须来自数据库。
     """
+    catalog = dishes or {}
     merged: list = []
     for raw in raw_items or []:
         if not isinstance(raw, dict):
             raise AppError("购物车条目格式不正确")
-        dish = get_dish_by_id(raw.get("dishId"))
+        dish = catalog.get(raw.get("dishId"))
         if not dish:
             raise AppError("菜品不存在")
         item = create_cart_item(dish, raw.get("selections"), raw.get("qty"))
@@ -161,7 +163,7 @@ def cart_from_raw(raw_items, stock_map: dict | None = None) -> list:
 
     if stock_map is not None:
         for it in merged:
-            dish = get_dish_by_id(it["dishId"])
+            dish = catalog.get(it["dishId"])
             if not dish:
                 continue
             remain = stock_map.get(dish["id"], dish.get("stock", 0))

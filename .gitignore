@@ -15,6 +15,7 @@ Thumbs.db
 server/data/shousi.db
 server/data/openapi-export.db
 server/data/uploads/
+server/data/mariadb/
 apps/client/dist/
 apps/client/node_modules/
 apps/admin/dist/

@@ -45,6 +45,14 @@ async function request(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, 
   })
   const body: any = res.data
   if (res.statusCode >= 200 && res.statusCode < 300) return body
+  if (res.statusCode === 401 && token) {
+    // 本地缓存的是失效/过期的旧登录态（如用户数据已重建），清掉避免后续请求继续报错
+    setToken('')
+    setUser(null)
+    const err: any = new Error('登录已失效，请重新登录')
+    err.status = 401
+    throw err
+  }
   const err: any = new Error((body && (body.detail || body.message)) || '请求失败')
   err.status = res.statusCode
   throw err

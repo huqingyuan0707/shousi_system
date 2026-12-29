@@ -6,10 +6,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..auth import current_user, get_db_session
-from ..config import STORES
-from ..data import get_dish_by_id
 from ..errors import AppError
 from ..models import Favorite, User
+from ..services import catalog_service
 from ..services.stock_service import stock_map
 from .meta import enrich_dish
 
@@ -21,10 +20,13 @@ class FavoriteBody(BaseModel):
 
 
 def _payload(db: Session, user_id: str) -> dict:
-    ids = [f.dish_id for f in db.query(Favorite).filter(Favorite.user_id == user_id) if get_dish_by_id(f.dish_id)]
-    stock = stock_map(db, STORES[0]["id"])
-    dishes = [enrich_dish(get_dish_by_id(i), stock.get(i), True) for i in ids]
-    return {"favorites": ids, "dishes": dishes}
+    dishes = catalog_service.dish_map(db)
+    ids = [f.dish_id for f in db.query(Favorite).filter(Favorite.user_id == user_id) if f.dish_id in dishes]
+    stores = catalog_service.list_stores(db)
+    store_id = stores[0]["id"] if stores else ""
+    stock = stock_map(db, store_id)
+    items = [enrich_dish(dishes[i], stock.get(i), True) for i in ids]
+    return {"favorites": ids, "dishes": items}
 
 
 @router.get("")
@@ -34,7 +36,7 @@ def list_favorites(db: Session = Depends(get_db_session), user: User = Depends(c
 
 @router.post("")
 def add_favorite(body: FavoriteBody, db: Session = Depends(get_db_session), user: User = Depends(current_user)):
-    dish = get_dish_by_id(body.dishId)
+    dish = catalog_service.get_dish(db, body.dishId)
     if not dish:
         raise AppError("菜品不存在")
     exists = (

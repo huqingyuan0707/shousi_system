@@ -4,7 +4,7 @@
   "private": true,
   "description": "鮨 · 松本寿司点单：Taro 用户端、商家后台与 FastAPI 服务",
   "scripts": {
-    "test": "node --test tests",
+    "test": "python -m pytest server/tests -q",
     "test:server": "python -m pytest server/tests -q",
     "dev:admin": "pnpm --dir apps/admin dev",
     "dev:client": "pnpm --dir apps/client dev:h5",

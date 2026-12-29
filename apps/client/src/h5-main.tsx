@@ -3,7 +3,9 @@ import ReactDOM from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import Taro, { parseRoute } from '../h5-shim/taro'
 import { queryClient } from './query'
+import Icon from './components/Icon'
 import './app.scss'
+import './h5-responsive.css'
 
 import MenuPage from './pages/menu/index'
 import OrdersPage from './pages/orders/index'
@@ -49,10 +51,19 @@ const pages: Record<string, React.ComponentType> = {
   '/pages/track/index': TrackPage
 }
 
+const TABS = [
+  { path: '/pages/menu/index', label: '点餐', icon: 'utensils' },
+  { path: '/pages/orders/index', label: '订单', icon: 'receipt' },
+  { path: '/pages/profile/index', label: '我的', icon: 'user' }
+]
+
 function App() {
   const [route, setRoute] = useState(parseRoute())
   useEffect(() => {
-    const onHash = () => setRoute(parseRoute())
+    const onHash = () => {
+      setRoute(parseRoute())
+      window.scrollTo(0, 0)
+    }
     window.addEventListener('hashchange', onHash)
     Taro.eventCenter.on('route', onHash)
     if (!location.hash) location.hash = '#/pages/menu/index'
@@ -63,15 +74,18 @@ function App() {
     }
   }, [])
   const Page = pages[route.path] || MenuPage
-  const tabs = ['/pages/menu/index', '/pages/orders/index', '/pages/profile/index']
+  const showTabbar = TABS.some((t) => t.path === route.path)
   return (
-    <div>
+    <div className={showTabbar ? 'h5-has-tabbar' : ''}>
       <Page />
-      {tabs.includes(route.path) ? (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, display: 'flex', background: '#fff', borderTop: '1px solid #e8e0d4' }}>
-          <a href="#/pages/menu/index" style={{ flex: 1, textAlign: 'center', padding: 12 }}>点餐</a>
-          <a href="#/pages/orders/index" style={{ flex: 1, textAlign: 'center', padding: 12 }}>订单</a>
-          <a href="#/pages/profile/index" style={{ flex: 1, textAlign: 'center', padding: 12 }}>我的</a>
+      {showTabbar ? (
+        <div className='h5-tabbar'>
+          {TABS.map((t) => (
+            <a key={t.path} href={`#${t.path}`} className={route.path === t.path ? 'active' : ''}>
+              <Icon name={t.icon} />
+              <span>{t.label}</span>
+            </a>
+          ))}
         </div>
       ) : null}
     </div>

@@ -64,12 +64,9 @@ def calc_coupon_applicable_amount(cart: list | None, coupon: dict | None) -> int
     scope_category = (coupon or {}).get("scopeCategoryId")
     if not scope_category:
         return sum((it.get("unitPrice") or 0) * (it.get("qty") or 0) for it in items)
-    from .data import get_dish_by_id  # 延迟导入，避免循环依赖
-
     total = 0
     for it in items:
-        dish = get_dish_by_id(it.get("dishId"))
-        if dish and dish.get("categoryId") == scope_category:
+        if it.get("categoryId") == scope_category:
             total += (it.get("unitPrice") or 0) * (it.get("qty") or 0)
     return total
 
@@ -87,23 +84,29 @@ def calc_coupon_discount(coupon: dict | None, goods_amount: int, applicable_amou
     return min(coupon.get("amount") or 0, base)
 
 
-def calc_order_amounts(cart: list | None, delivery_type: str = "delivery", coupon: dict | None = None) -> dict:
+def calc_order_amounts(
+    cart: list | None,
+    delivery_type: str = "delivery",
+    coupon: dict | None = None,
+    rules: dict | None = None,
+) -> dict:
     """计算订单金额：商品小计、打包费、配送费、优惠、合计、起送差额、是否可结算。"""
+    cfg = rules or RULES
     items = cart if isinstance(cart, list) else []
     count = sum((it.get("qty") or 0) for it in items)
     goods_amount = sum(it["unitPrice"] * it["qty"] for it in items)
-    packing_fee = count * RULES["packingFeePerItem"]
+    packing_fee = count * cfg["packingFeePerItem"]
     coupon_applicable = calc_coupon_applicable_amount(items, coupon) if coupon else goods_amount
     coupon_discount = calc_coupon_discount(coupon, goods_amount, coupon_applicable)
 
     is_delivery = delivery_type != "pickup"
     delivery_fee = 0
     if is_delivery and count > 0:
-        delivery_fee = 0 if goods_amount >= RULES["freeDeliveryThreshold"] else RULES["deliveryFee"]
+        delivery_fee = 0 if goods_amount >= cfg["freeDeliveryThreshold"] else cfg["deliveryFee"]
     total_amount = max(0, goods_amount + packing_fee + delivery_fee - coupon_discount)
     min_order_shortfall = 0
-    if is_delivery and count > 0 and goods_amount < RULES["minOrderAmount"]:
-        min_order_shortfall = RULES["minOrderAmount"] - goods_amount
+    if is_delivery and count > 0 and goods_amount < cfg["minOrderAmount"]:
+        min_order_shortfall = cfg["minOrderAmount"] - goods_amount
 
     return {
         "count": count,

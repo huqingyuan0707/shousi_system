@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -13,7 +14,11 @@ from app.main import create_app  # noqa: E402
 
 
 def main() -> None:
-    app = create_app(database_url="sqlite:///" + (SERVER / "data" / "openapi-export.db").resolve().as_posix(), testing=True)
+    url = os.environ.get(
+        "SHOUSI_TEST_DATABASE_URL",
+        "mysql+pymysql://shousi:shousi@127.0.0.1:3307/shousi_test?charset=utf8mb4",
+    )
+    app = create_app(database_url=url, testing=True)
     out = ROOT / "docs" / "openapi.json"
     out.write_text(json.dumps(app.openapi(), ensure_ascii=False, indent=2), encoding="utf-8")
     print(out)

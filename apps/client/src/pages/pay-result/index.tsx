@@ -1,6 +1,8 @@
-import { View, Button } from '@tarojs/components'
+import { View, Text, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { api } from '../../services/api'
+import NavBar from '../../components/NavBar'
+import Icon from '../../components/Icon'
 
 export default function PayResultPage() {
   const { orderNo, fail } = useRouter().params
@@ -13,13 +15,23 @@ export default function PayResultPage() {
     }
   }
   return (
-    <View className='page'>
-      <View className='card'>
-        <View>{fail ? '支付未完成' : '支付成功'}</View>
-        <View className='muted'>订单号 {orderNo}</View>
+    <View className='page subpage'>
+      <NavBar title='支付结果' />
+      <View className='result-page'>
+        <View className={fail ? 'result-icon fail' : 'result-icon'}>
+          <Icon name={fail ? 'close' : 'check'} />
+        </View>
+        <Text className='result-title'>{fail ? '支付未完成' : '支付成功'}</Text>
+        <Text className='result-sub'>{fail ? '订单已保留，可稍后继续支付' : '师傅已收到订单，正在为您准备'}</Text>
+        <View className='result-order'>
+          <Icon name='receipt' />
+          <Text>订单号 {orderNo}</Text>
+        </View>
+        <View className='result-actions'>
+          {fail ? <Button className='btn block' onClick={retry}>重新支付</Button> : null}
+          <Button className={fail ? 'btn ghost block' : 'btn block'} onClick={() => Taro.redirectTo({ url: '/pages/order-detail/index?orderNo=' + orderNo })}>查看订单</Button>
+        </View>
       </View>
-      {fail ? <Button className='btn block' onClick={retry}>重新支付</Button> : null}
-      <Button className='btn ghost block' onClick={() => Taro.redirectTo({ url: '/pages/order-detail/index?orderNo=' + orderNo })}>查看订单</Button>
     </View>
   )
 }

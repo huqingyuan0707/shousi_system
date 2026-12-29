@@ -3,15 +3,15 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from ..data import DISHES, get_dish_by_id
 from ..errors import AppError
 from ..models import StoreStock
+from . import catalog_service
 
 
 def stock_map(db: Session, store_id: str) -> dict[str, int]:
     rows = db.query(StoreStock).filter(StoreStock.store_id == store_id).all()
     result = {r.dish_id: r.remaining for r in rows}
-    for dish in DISHES:
+    for dish in catalog_service.list_dishes(db):
         result.setdefault(dish["id"], int(dish.get("stock") or 0))
     return result
 
@@ -19,7 +19,7 @@ def stock_map(db: Session, store_id: str) -> dict[str, int]:
 def on_sale_map(db: Session, store_id: str) -> dict[str, bool]:
     rows = db.query(StoreStock).filter(StoreStock.store_id == store_id).all()
     result = {r.dish_id: bool(r.on_sale) for r in rows}
-    for dish in DISHES:
+    for dish in catalog_service.list_dishes(db):
         result.setdefault(dish["id"], bool(dish.get("onSale", True)))
     return result
 
@@ -33,7 +33,7 @@ def _row(db: Session, store_id: str, dish_id: str) -> StoreStock:
     )
     if row:
         return row
-    dish = get_dish_by_id(dish_id)
+    dish = catalog_service.get_dish(db, dish_id)
     row = StoreStock(
         store_id=store_id,
         dish_id=dish_id,
@@ -51,7 +51,7 @@ def deduct(db: Session, store_id: str, cart: list) -> None:
         qty = int(it.get("qty") or 0)
         row = _row(db, store_id, dish_id)
         if row.remaining < qty:
-            dish = get_dish_by_id(dish_id) or {"name": dish_id}
+            dish = catalog_service.get_dish(db, dish_id) or {"name": dish_id}
             if row.remaining <= 0:
                 raise AppError("商品「" + dish["name"] + "」已售罄")
             raise AppError("「" + dish["name"] + "」库存不足，仅剩 " + str(row.remaining) + " 份")
@@ -69,7 +69,7 @@ def restore(db: Session, store_id: str, order: dict) -> None:
 
 
 def set_stock(db: Session, store_id: str, dish_id: str, remaining: int | None = None, on_sale: bool | None = None) -> dict:
-    if not get_dish_by_id(dish_id):
+    if not catalog_service.get_dish(db, dish_id):
         raise AppError("菜品不存在")
     row = _row(db, store_id, dish_id)
     if remaining is not None:

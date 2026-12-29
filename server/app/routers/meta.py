@@ -6,11 +6,11 @@ from sqlalchemy.orm import Session
 
 from ..auth import get_db_session, optional_user
 from ..cache import ping as redis_ping
-from ..config import PAY_CHANNELS, PAY_CONFIG, RULES, STORES, TIME_SLOTS
-from ..data import CATEGORIES, DISHES, get_dish_by_id
+from ..config import PAY_CHANNELS, PAY_CONFIG, TIME_SLOTS
 from ..hours import gen_time_slots
 from ..models import Favorite, User
 from ..pricing import calc_unit_price, has_extra_price, needs_spec_selection
+from ..services import catalog_service
 from ..services.stock_service import on_sale_map, stock_map
 from ..settings import pay_mode
 
@@ -38,25 +38,27 @@ def health():
 @router.get("/ready")
 def ready(request: Request, db: Session = Depends(get_db_session)):
     db.query(User).limit(1).all()
-    return {"status": "ready", "redis": redis_ping(), "payMode": pay_mode()}
+    dialect = db.get_bind().dialect.name
+    return {"status": "ready", "database": dialect, "redis": redis_ping(), "payMode": pay_mode()}
 
 
 @router.get("/meta")
-def get_meta(storeId: str | None = None):
-    store = next((s for s in STORES if s["id"] == storeId), STORES[0])
+def get_meta(storeId: str | None = None, db: Session = Depends(get_db_session)):
+    stores = catalog_service.list_stores(db)
+    store = catalog_service.get_store(db, storeId) or (stores[0] if stores else {})
     pay_config = dict(PAY_CONFIG)
     pay_config["mode"] = pay_mode()
     return {
         "store": store,
-        "stores": STORES,
-        "rules": RULES,
+        "stores": stores,
+        "rules": catalog_service.get_rules(db),
         "payConfig": pay_config,
         "payChannels": PAY_CHANNELS,
         "pickupTimeSlots": gen_time_slots(store, "pickup"),
         "deliveryTimeSlots": gen_time_slots(store, "delivery"),
         "legacyPickupTimeSlots": TIME_SLOTS["pickup"],
         "legacyDeliveryTimeSlots": TIME_SLOTS["delivery"],
-        "categories": CATEGORIES,
+        "categories": catalog_service.list_categories(db),
     }
 
 
@@ -66,7 +68,8 @@ def get_menu(
     db: Session = Depends(get_db_session),
     user: User | None = Depends(optional_user),
 ):
-    store_id = storeId or STORES[0]["id"]
+    stores = catalog_service.list_stores(db)
+    store_id = storeId or (stores[0]["id"] if stores else "")
     stock = stock_map(db, store_id)
     sale = on_sale_map(db, store_id)
     favorites = set()
@@ -74,11 +77,10 @@ def get_menu(
         favorites = {f.dish_id for f in db.query(Favorite).filter(Favorite.user_id == user.id)}
     dishes = [
         enrich_dish(d, stock.get(d["id"]), d["id"] in favorites, sale.get(d["id"]))
-        for d in DISHES
-        if get_dish_by_id(d["id"])
+        for d in catalog_service.list_dishes(db)
     ]
     return {
-        "categories": CATEGORIES,
+        "categories": catalog_service.list_categories(db),
         "dishes": dishes,
         "favorites": sorted(favorites),
         "storeId": store_id,

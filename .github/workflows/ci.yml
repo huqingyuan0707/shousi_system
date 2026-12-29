@@ -5,18 +5,25 @@ on:
   pull_request:
 
 jobs:
-  miniprogram-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: 小程序测试（node:test）
-        run: npm test
-
   server-tests:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: shousi
+          MYSQL_DATABASE: shousi_test
+          MYSQL_USER: shousi
+          MYSQL_PASSWORD: shousi
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ushousi -pshousi"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      SHOUSI_TEST_DATABASE_URL: mysql+pymysql://shousi:shousi@127.0.0.1:3306/shousi_test?charset=utf8mb4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,6 +38,23 @@ jobs:
 
   openapi-contract:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: shousi
+          MYSQL_DATABASE: shousi_test
+          MYSQL_USER: shousi
+          MYSQL_PASSWORD: shousi
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ushousi -pshousi"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      SHOUSI_TEST_DATABASE_URL: mysql+pymysql://shousi:shousi@127.0.0.1:3306/shousi_test?charset=utf8mb4
     defaults:
       run:
         working-directory: apps/client

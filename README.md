@@ -6,8 +6,8 @@
 
 - **用户端**：Taro 4 + React + TypeScript（`apps/client`，一套代码出微信小程序与 H5）
 - **商家端**：React + Vite（`apps/admin`）
-- **后端**：FastAPI + SQLAlchemy 2 + Alembic，生产使用 PostgreSQL + Redis；本地默认可回退 SQLite
-- **兼容保留**：原 `web/` 与 `miniprogram/` 仍可运行，登录已改为向服务端换取 JWT
+- **后端**：FastAPI + SQLAlchemy 2 + Alembic，数据全部落在 MySQL；生产可叠加 Redis
+- **用户端唯一实现**：Taro 同时产出 H5 与微信小程序，不再维护旧版 `web/` 与原生 `miniprogram/`
 
 接口与数据模型见 [docs/接口与数据模型.md](docs/接口与数据模型.md)。
 
@@ -18,17 +18,15 @@
 - **结算**：外卖 / 自取、地址、优惠券、动态时段、营业时间服务端校验
 - **支付**：mock 通道可完整走通；配置商户号后切换微信支付统一下单与回调验签
 - **订单**：状态机、15 分钟未支付关单（读时清理 + 后台任务）、评价、售后
-- **商家后台**：接单、出餐、配送、拒单、售后审核、库存上下架
+- **商家后台**：经营概览、订单履约、取餐核销、拒单、售后审核、库存上下架
 
 ## 目录结构
 
 ```
 shousi/
-├── apps/client/          # Taro 用户端
+├── apps/client/          # Taro 用户端（H5 / 微信小程序）
 ├── apps/admin/           # 商家后台
 ├── server/               # FastAPI
-├── web/                  # 旧版 Web（兼容）
-├── miniprogram/          # 旧版原生小程序（兼容）
 ├── docker-compose.yml
 └── docs/
 ```
@@ -43,12 +41,15 @@ cd server
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-默认使用 `server/data/shousi.db`。生产请设置：
+默认连接本机 MySQL：`mysql+pymysql://shousi:shousi@127.0.0.1:3307/shousi`。可用环境变量覆盖：
 
-- `DATABASE_URL=postgresql+psycopg://...`
+- `DATABASE_URL=mysql+pymysql://...`
+- `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE`
 - `REDIS_URL=redis://...`
 - `SHOUSI_JWT_SECRET`
 - `SHOUSI_PAY_MODE=mock|wechat`
+
+菜单、门店、优惠券、规则、库存、订单与用户数据均从 MySQL 读取。启动时只补缺失的演示记录，不会覆盖已有菜品、价格和规则。需要重置演示目录时设置 `SHOUSI_SEED_RESET=1`。
 
 商家后台默认账号：`admin` / `shousi-admin`。
 
@@ -87,25 +88,21 @@ pnpm dev
 docker compose up --build
 ```
 
-会启动 PostgreSQL、Redis 与 API。
+会启动 MySQL、Redis 与 API。
 
 ## 测试
 
 ```powershell
-# 后端
 server\.venv\Scripts\python.exe -m pytest server/tests -q
-
-# 旧版小程序服务层
-npm test
 ```
 
 ## 业务规则
 
 | 规则 | 当前值 |
 | --- | --- |
-| 外卖起送价 | 30 元 |
+| 外卖起送价 | 15 元 |
 | 配送费 | 6 元 |
-| 免配送费门槛 | 商品小计满 68 元 |
+| 免配送费门槛 | 商品小计满 34 元 |
 | 待支付超时关闭 | 15 分钟 |
 | 单品最大数量 | 99 |
 

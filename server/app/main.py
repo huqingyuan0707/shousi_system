@@ -123,7 +123,11 @@ def create_app(db_path=None, database_url: str | None = None, testing: bool = Fa
         request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex[:16]
         request.state.request_id = request_id
         ip = request.client.host if request.client else "unknown"
-        if not request.url.path.startswith("/api/health") and not request.url.path.startswith("/api/ready"):
+        if (
+            not getattr(request.app.state, "testing", False)
+            and not request.url.path.startswith("/api/health")
+            and not request.url.path.startswith("/api/ready")
+        ):
             n = cache.incr("rl:" + ip, 60)
             if n > 300:
                 return JSONResponse(status_code=429, content={"detail": "请求过于频繁，请稍后重试", "code": "RATE_LIMITED"})
@@ -161,8 +165,8 @@ def create_app(db_path=None, database_url: str | None = None, testing: bool = Fa
     uploads_dir = upload_dir()
     app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-    if config.WEB_DIR.is_dir():
-        app.mount("/", StaticFiles(directory=str(config.WEB_DIR), html=True), name="web")
+    if config.ASSET_DIR.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(config.ASSET_DIR)), name="assets")
 
     return app
 
@@ -185,11 +189,12 @@ class _LegacyTx:
 
     def __enter__(self):
         from .models import Order
+        from .schema import order_to_dict
 
         self._db = self._factory()
         orders = []
         for row in self._db.query(Order).all():
-            payload = dict(row.payload or {})
+            payload = order_to_dict(row)
             payload["status"] = row.status
             payload["payDeadline"] = row.pay_deadline
             orders.append(payload)
@@ -198,6 +203,7 @@ class _LegacyTx:
 
     def __exit__(self, exc_type, exc, tb):
         from .models import Order
+        from .schema import apply_order_fields
 
         if exc_type is None and self._data is not None:
             for payload in self._data.get("orders") or []:
@@ -206,9 +212,8 @@ class _LegacyTx:
                     continue
                 if "payDeadline" in payload:
                     row.pay_deadline = int(payload.get("payDeadline") or 0)
-                    stored = dict(row.payload or {})
-                    stored["payDeadline"] = row.pay_deadline
-                    row.payload = stored
+                    payload["payDeadline"] = row.pay_deadline
+                    apply_order_fields(row, payload)
             self._db.commit()
         else:
             self._db.rollback()

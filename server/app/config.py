@@ -11,9 +11,9 @@ import os
 from pathlib import Path
 
 RULES = {
-    "minOrderAmount": 3000,  # 外卖配送起送金额：30 元
+    "minOrderAmount": 1500,  # 外卖配送起送金额：15 元
     "deliveryFee": 600,  # 外卖配送费：6 元
-    "freeDeliveryThreshold": 6800,  # 商品小计满 68 元免配送费
+    "freeDeliveryThreshold": 3400,  # 商品小计满 34 元免配送费
     "packingFeePerItem": 0,  # 打包费：暂不收取
     "payTimeoutMinutes": 15,  # 待支付订单超时自动关闭：15 分钟
     "maxQtyPerItem": 99,  # 单个购物车条目最大数量
@@ -74,7 +74,7 @@ TIME_SLOTS = {
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = SERVER_DIR.parent
-WEB_DIR = PROJECT_DIR / "web"
+ASSET_DIR = PROJECT_DIR / "apps" / "client" / "src" / "assets"
 
 ORDER_STATUS = {
     "PENDING_PAY": "PENDING_PAY",

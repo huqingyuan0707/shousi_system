@@ -23,7 +23,7 @@ def test_create_order_empty_cart(client):
 def test_create_order_below_min_order(client):
     res = client.post("/api/orders", json=_order_payload([{"dishId": "miso", "qty": 1}]))
     assert res.status_code == 400
-    assert res.json()["detail"] == "外卖配送满 30 元起送，还差 18 元"
+    assert res.json()["detail"] == "外卖配送满 15 元起送，还差 9 元"
 
 
 def test_create_order_address_validation(client):
@@ -50,19 +50,19 @@ def test_create_delivery_order_amounts_and_fields(client):
     assert order["status"] == "PENDING_PAY"
     assert order["statusText"] == "待付款"
     assert order["deliveryType"] == "delivery"
-    assert order["goodsAmount"] == 4600
+    assert order["goodsAmount"] == 2300
     assert order["deliveryFee"] == 600
     assert order["packingFee"] == 0
     assert order["couponDiscount"] == 0
-    assert order["totalAmount"] == 5200
+    assert order["totalAmount"] == 2900
     assert order["count"] == 1
     assert order["address"] == ADDRESS  # 只保存规整后的三个字段
     assert order["contact"] is None
     assert order["pickupStore"] is None
     assert order["payDeadline"] == order["createdAt"] + 15 * 60 * 1000
     assert order["estimatedAt"] == order["createdAt"] + 40 * 60 * 1000
-    assert order["items"][0]["unitPrice"] == 4600
-    assert order["items"][0]["subtotal"] == 4600
+    assert order["items"][0]["unitPrice"] == 2300
+    assert order["items"][0]["subtotal"] == 2300
     assert order["items"][0]["image"] == "/assets/dishes/foie.jpg"
 
 
@@ -82,7 +82,7 @@ def test_create_pickup_order_skips_address_and_min_order(client):
     assert order["pickupStore"]["name"] == "鮨 · 松本（国贸店）"
     assert order["pickupTime"] == "12:00"
     assert order["deliveryFee"] == 0
-    assert order["totalAmount"] == 1200
+    assert order["totalAmount"] == 600
     assert order["status"] == "PENDING_PAY"
     assert order["estimatedAt"] == order["createdAt"] + 20 * 60 * 1000
 
@@ -116,7 +116,7 @@ def test_pickup_contact_validation(client):
 def test_create_order_free_delivery_threshold(client):
     order = _create(client, [{"dishId": "sashimi-platter", "qty": 1}])
     assert order["deliveryFee"] == 0
-    assert order["totalAmount"] == 6800
+    assert order["totalAmount"] == 3400
 
 
 def test_server_recalculates_amounts_and_ignores_client_fields(client):
@@ -135,13 +135,13 @@ def test_server_recalculates_amounts_and_ignores_client_fields(client):
         json=_order_payload(cart, totalAmount=1, goodsAmount=1, remark="  " + "a" * 120),
     )
     order = res.json()
-    assert order["goodsAmount"] == 3800 * 2
-    assert order["deliveryFee"] == 0  # 7600 已满 68 元免配送
-    assert order["totalAmount"] == 7600
+    assert order["goodsAmount"] == 1900 * 2
+    assert order["deliveryFee"] == 0  # 3800 已满 34 元免配送
+    assert order["totalAmount"] == 3800
     assert order["items"][0]["name"] == "蓝鳍大腹手握寿司"
     assert order["items"][0]["specText"] == "1 贯 / 少山葵"
-    assert order["items"][0]["unitPrice"] == 3800
-    assert order["items"][0]["subtotal"] == 7600
+    assert order["items"][0]["unitPrice"] == 1900
+    assert order["items"][0]["subtotal"] == 3800
     assert order["remark"] == "a" * 100
 
 
@@ -153,7 +153,7 @@ def test_duplicate_lines_are_merged(client):
     assert len(order["items"]) == 1
     assert order["items"][0]["qty"] == 3
     assert order["count"] == 3
-    assert order["goodsAmount"] == 4600 * 3
+    assert order["goodsAmount"] == 2300 * 3
 
 
 def test_invalid_dish_or_option(client):
@@ -411,7 +411,7 @@ def test_meta_and_menu(client):
     meta = client.get("/api/meta").json()
     assert meta["store"]["name"] == "鮨 · 松本"
     assert meta["store"]["fullName"] == "鮨 · 松本（国贸店）"
-    assert meta["rules"]["minOrderAmount"] == 3000
+    assert meta["rules"]["minOrderAmount"] == 1500
     assert meta["payConfig"]["mode"] == "mock"
     assert [c["name"] for c in meta["payChannels"]] == ["微信支付", "支付宝"]
     assert len(meta["categories"]) == 7
@@ -421,8 +421,8 @@ def test_meta_and_menu(client):
     assert len(menu["dishes"]) == 20
     otoro = next(d for d in menu["dishes"] if d["id"] == "otoro")
     assert otoro["name"] == "蓝鳍大腹手握寿司"
-    assert otoro["price"] == 3800
-    assert otoro["unitPriceDefault"] == 7600
+    assert otoro["price"] == 1900
+    assert otoro["unitPriceDefault"] == 3800
     assert otoro["hasExtraPrice"] is True
     assert otoro["needsSpecSelection"] is True
     california = next(d for d in menu["dishes"] if d["id"] == "california")
